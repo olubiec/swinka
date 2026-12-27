@@ -35,7 +35,7 @@ function page({ device = true, broken = false, blocked = false } = {}) {
     assert.equal(p.log.music, 0, 'the file stops'); assert(p.log.tones > 0 && p.M.playing, 'the tune plays');
     p.hide(true); assert(!p.M.playing); p.hide(false); assert(p.M.playing);
   } finally { delete DATA.RECORDS.s1_composed_test; delete p.state.records.s1_composed_test; }
-  p.state.music.rec = 's1_poranek'; p.S.apply(); assert.equal(p.log.el.src, 'assets/music.mp3', 'switches el.src back'); assert.equal(p.log.music, 1);
+  p.state.music.rec = 's1_poranek'; p.S.apply(); assert.equal(p.log.el.src, 'assets/music/s1_poranek.mp3', 'switches el.src back'); assert.equal(p.log.music, 1);
   p.state.music.repeat = true; p.log.el.ended(); assert.equal(p.state.music.rec, 's1_poranek'); p.state.music.repeat = false; p.log.el.ended(); assert.equal(p.state.music.rec, 's4_disco', 'the next record');
   // variants and seamless loops
   p.S.play('coin', .35); await wait(); p.S.loop('amb', 'amb_garden_day', .12); await wait();

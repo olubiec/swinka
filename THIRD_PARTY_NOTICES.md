@@ -193,11 +193,7 @@ The attribution link is shown next to the weather in the Home settings.
 
 ## 15. Music
 
-- Chiptune Adventures - Stage 1 by Juhani Junkala, CC0, https://opengameart.org/content/4-chiptunes-adventure, downloaded 2024-10-25
-- Chiptune Adventures - Stage 2 by Juhani Junkala, CC0, https://opengameart.org/content/4-chiptunes-adventure, downloaded 2024-10-25
-- Chiptune Adventures - Boss by Juhani Junkala, CC0, https://opengameart.org/content/4-chiptunes-adventure, downloaded 2024-10-25
-- Chiptune Adventures - Stage Select by Juhani Junkala, CC0, https://opengameart.org/content/4-chiptunes-adventure, downloaded 2024-10-25
-- Exploring Town by Spring Spring, CC0, https://opengameart.org/content/exploring-town, downloaded 2024-10-25
+All 24 music tracks in Cuy (`web/bistro/assets/music/*.mp3` and `assets/music/*.mp3`) are original instrumental compositions authored for this repository and rendered with FluidSynth 2.6.4 using the **GeneralUser-GS v2.0.3** SoundFont by S. Christian Collins (permissive license allowing unrestricted distribution of rendered audio). See `assets/LICENSES/music.md` for the full track list.
 
 ## 16. Twemoji
 

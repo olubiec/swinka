@@ -11,7 +11,7 @@
     s4: { name: 'Retro disco', bpm: [110, 122], dance: 'disco' }
   };
   D.RECORDS = {
-    s1_poranek: { name: 'Morning in the hay', file: 'assets/music.mp3', bpm: 96, free: true },
+    s1_poranek: { name: 'Morning in the hay', file: 'assets/music/s1_poranek.mp3', bpm: 75, free: true },
     s1_marchewka: { name: 'Carrot beat', file: 'assets/music/s1_marchewka.mp3', bpm: 72 },
     s1_deszcz: { name: 'Rain on the roof', file: 'assets/music/s1_deszcz.mp3', bpm: 78 },
     s1_kubek: { name: 'Steaming mug', file: 'assets/music/s1_kubek.mp3', bpm: 76 },
