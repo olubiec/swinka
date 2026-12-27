@@ -13,7 +13,7 @@
     plots: Array.from({ length: 12 }, (_, i) => ({ open: i < 3, crop: null, start: 0 })),
     stations: { board: { lv: 1, jobs: [] }, pot: { lv: 1, jobs: [] }, oven: { lv: 1, jobs: [] } },
     tables: Array.from({ length: 6 }, (_, i) => ({ open: i < 2, phase: 'empty', e: 0 })),
-    staff: {}, walk: { kuki: true }, bond: {}, timers: {}, spawn: 2, friends: {}, stats: {}, goal: 0, order: null, ordersMade: 0,
+    staff: {}, walk: { kuki: true }, bond: {}, timers: {}, spawn: 2, friends: {}, stats: {}, goal: 0, order: null, orderAt: 0, seen: 0, recipes: {}, feasts: 0, ordersMade: 0,
     owned: {}, decor: { wallpaper: 'wallpaper_cream', floor: 'floor_wood', table: 'table_wood', cushion: 'cushion_red', lights: 'none', hearth: 'bookshelf', corner: 'plant_fern', wall: 'picture_carrot', rug: 'rug_stripes', candle: 'candle_on', path: 'lantern_garden_on', yard: 'flowerbed_tulip' },
     dark: {}, // lamps that are switched off, by decoration group
     records: { s1_poranek: 1 }, music: { rec: 's1_poranek', player: 'player_turntable', vol: .5, shuffle: false, repeat: false }, told: {},
@@ -23,13 +23,13 @@
 
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
   const num = (v, d, max) => typeof v === 'number' && isFinite(v) && v >= 0 ? Math.min(v, max || 1e12) : d;
-  const counts = (v, known, cap) => { const o = {}; if (isObj(v)) for (const k of keys(v)) if (!known || known[k]) o[k] = num(v[k], 0, cap); return o; };
+  const counts = (v, known, cap) => { const o = {}; if (isObj(v)) for (const k of keys(v)) if (!known || known[k]) o[k] = Math.floor(num(v[k], 0, cap)); return o; };
   // Builds a valid state from anything: an old save, a hand-edited one, or rubbish.
   C.load = (raw, now) => {
     const s = C.newState(now);
     if (!isObj(raw)) return s;
     s.t = num(raw.t, now, 1e14); s.since = Math.min(now, num(raw.since, now, 1e14)); s.coins = Math.floor(num(raw.coins, 30)); s.xp = num(raw.xp, 0);
-    s.level = Math.max(1, Math.floor(num(raw.level, 1, 99)));
+    s.level = Math.max(1, Math.floor(num(raw.level, 1, 999))); s.xp = Math.min(s.xp, C.xpNeed(s.level));
     s.veg = counts(raw.veg, D.CROPS, D.VEG_CAP); s.stock = counts(raw.stock, D.DISHES, D.STOCK_CAP);
     s.stats = counts(raw.stats); s.friends = counts(raw.friends, D.GUESTS);
     s.goal = Math.floor(num(raw.goal, 0, D.GOALS.length)); s.ordersMade = num(raw.ordersMade, 0);
@@ -44,14 +44,17 @@
       if (Array.isArray(r.jobs)) st.jobs = r.jobs.filter(j => isObj(j) && D.DISHES[j.dish] && D.DISHES[j.dish].at === k).slice(0, C.slots(s, k)).map(j => ({ dish: j.dish, start: Math.min(num(j.start, now, 1e14), now), dur: num(j.dur, 5, 600) }));
     }
     s.tables.forEach((t, i) => { if (raw.tables && raw.tables[i] && raw.tables[i].open) t.open = true; });
+    s.recipes = counts(raw.recipes, D.DISHES, D.RECIPE.cost.length); s.feasts = Math.floor(num(raw.feasts, 0, 200));
     if (isObj(raw.staff)) for (const k of keys(D.STAFF)) { const lv = Math.floor(num(raw.staff[k], 0, 3)); if (lv) s.staff[k] = lv; }
     if (isObj(raw.walk)) { s.walk = {}; for (const k of keys(raw.walk)) if (raw.walk[k] && C.team(s).includes(k)) s.walk[k] = true; }
     s.bond = counts(raw.bond, D.STAFF);
     if (isObj(raw.owned)) for (const g of keys(D.DECOR)) for (const id of keys(D.DECOR[g].items)) if (raw.owned[id]) s.owned[id] = 1;
     if (isObj(raw.dark)) for (const g of D.LAMP_SPOTS) if (raw.dark[g]) s.dark[g] = 1;
     if (isObj(raw.decor)) for (const g of keys(D.DECOR)) { const it = D.DECOR[g].items[raw.decor[g]]; if (it && (!it[1] || s.owned[raw.decor[g]])) s.decor[g] = raw.decor[g]; }
-    if (isObj(raw.order) && isObj(raw.order.need) && keys(raw.order.need).every(k => D.DISHES[k])) s.order = { need: counts(raw.order.need, D.DISHES, D.STOCK_CAP), coins: num(raw.order.coins, 50), who: D.GUESTS[raw.order.who] ? raw.order.who : 'olive' };
-    if (isObj(raw.art)) for (const k of keys(raw.art)) if (isObj(raw.art[k])) { const a = raw.art[k], b = typeof a.b === 'string' && a.b.length < 4000 ? a.b : ''; if (a.done || b) s.art[k] = { b: a.done ? '' : b, n: num(a.n, 0), done: !!a.done }; }
+    if (isObj(raw.order) && isObj(raw.order.need) && keys(raw.order.need).length && keys(raw.order.need).every(k => D.DISHES[k])) s.order = { need: counts(raw.order.need, D.DISHES, D.STOCK_CAP), coins: num(raw.order.coins, 50), who: D.GUESTS[raw.order.who] ? raw.order.who : 'olive' };
+    s.seen = num(raw.seen, 0, 1e14);
+    s.orderAt = Math.min(num(raw.orderAt, 0, 1e14), now + D.ORDER.next * 1000);
+    if (isObj(raw.art)) for (const k of keys(raw.art)) if (isObj(raw.art[k])) { const a = raw.art[k], b = typeof a.b === 'string' && a.b.length < 4000 ? a.b : ''; if (a.done || b) s.art[k] = { b: a.done ? '' : b, n: num(a.n, 0), done: !!a.done, paid: !!a.done }; }
     C.loadRooms(s, raw); C.loadDaily(s, raw);
     if (!isObj(raw.rooms)) { let n = s.goal; s.goal = D.GOALS.findIndex(g => !g.room && n-- === 0); if (s.goal < 0) s.goal = D.GOALS.length; } // saves from before the rooms had fewer goals
     s.framed = typeof raw.framed === 'string' ? raw.framed : null;
@@ -60,6 +63,8 @@
     if (isObj(raw.told)) for (const k of keys(D.STAFF)) if (raw.told[k]) s.told[k] = 1;
     if (isObj(raw.records)) for (const k of keys(D.RECORDS)) if (raw.records[k]) s.records[k] = 1;
     if (isObj(raw.music)) { const m = raw.music; s.music.vol = num(m.vol, .5, 1); s.music.shuffle = !!m.shuffle; s.music.repeat = !!m.repeat; if (s.records[m.rec]) s.music.rec = m.rec; if (C.players(s).includes(m.player)) s.music.player = m.player; }
+    // guests who were eating when the game was closed left their coins on the table
+    if (Array.isArray(raw.tables)) for (const t of raw.tables) if (isObj(t) && t.phase === 'eat' && D.DISHES[t.dish] && D.GUESTS[t.guest]) { s.coins += C.pay(s, t); s.friends[t.guest] = (s.friends[t.guest] || 0) + 1; }
     if (isObj(raw.settings)) { s.settings.music = raw.settings.music !== false; s.settings.sound = raw.settings.sound !== false; }
     return s;
   };
@@ -74,7 +79,7 @@
       ev && ev.push({ type: 'level', level: s.level, coins });
     }
   };
-  C.charm = s => { let n = 0; for (const g of keys(D.DECOR)) n += D.DECOR[g].items[s.decor[g]][2]; return n; };
+  C.charm = s => { let n = s.feasts * D.FEAST.charm; for (const g of keys(D.DECOR)) n += D.DECOR[g].items[s.decor[g]][2]; return n; };
   C.dishes = s => keys(D.DISHES).filter(k => D.DISHES[k].level <= s.level);
   C.crops = s => keys(D.CROPS).filter(k => D.CROPS[k].level <= s.level);
   C.stationOpen = (s, k) => s.level >= (D.STATIONS[k].level || 1);
@@ -137,6 +142,15 @@
     s.coins -= cost; st.lv++; stat(s, 'upgrades'); return true;
   };
 
+  // ---- recipe stars: a dish that was cooked often enough can be perfected for coins and sells for more ----
+  C.stars = (s, d) => s.recipes[d] || 0;
+  C.price = (s, d) => D.DISHES[d].price * (1 + C.stars(s, d) * D.RECIPE.more);
+  C.starCost = (s, d) => { const c = D.RECIPE.cost[C.stars(s, d)]; return c ? Math.round(D.DISHES[d].price * c / 10) * 10 : 0; };
+  C.starReady = (s, d) => !!C.starCost(s, d) && D.DISHES[d].level <= s.level && (s.stats['dish_' + d] || 0) >= D.RECIPE.cooked[C.stars(s, d)];
+  C.perfect = (s, d) => { if (!D.DISHES[d] || !C.starReady(s, d) || s.coins < C.starCost(s, d)) return false; s.coins -= C.starCost(s, d); s.recipes[d] = C.stars(s, d) + 1; stat(s, 'recipes'); return true; };
+  C.feastCost = s => Math.round(D.FEAST.cost * Math.pow(D.FEAST.grow, s.feasts) / 500) * 500;
+  C.feast = s => { const c = C.feastCost(s); if (s.level < D.FEAST.level || s.coins < c || s.feasts >= 200) return false; s.coins -= c; s.feasts++; stat(s, 'feasts'); return true; };
+
   // ---- guests ----
   C.hearts = (s, g) => { const v = s.friends[g] || 0; return D.FRIEND_STEPS.filter(x => v >= x).length; };
   C.pickDish = (s, guest) => {
@@ -154,11 +168,11 @@
   };
   const host = s => s.staff.racuch ? D.STAFF.racuch.host[s.staff.racuch - 1] * C.boost(s, 'racuch') : 0;
   C.patience = s => (D.PATIENCE + C.charm(s)) * (1 + host(s));
-  C.spawnEvery = s => D.SPAWN / (1 + C.charm(s) / 80 + host(s));
+  C.spawnEvery = s => D.SPAWN * (s.quiet ? D.QUIET.slower : 1) / (1 + C.charm(s) / 80 + host(s));
   C.pay = (s, t) => {
-    const d = D.DISHES[t.dish], fav = D.GUESTS[t.guest].fav === t.dish;
+    const fav = D.GUESTS[t.guest].fav === t.dish;
     const tip = C.charm(s) / 100 + (s.staff.james ? D.STAFF.james.tip[s.staff.james - 1] * C.boost(s, 'james') : 0) + C.hearts(s, t.guest) * 0.04 + (fav ? 0.5 : 0);
-    return Math.round(d.price * (1 + tip));
+    return Math.round(C.price(s, t.dish) * (1 + tip));
   };
   C.serve = (s, i, ev) => {
     const t = s.tables[i];
@@ -210,15 +224,16 @@
   C.makeOrder = s => {
     const list = C.dishes(s).filter(d => C.stationOpen(s, D.DISHES[d].at)), need = {};
     const n = Math.min(list.length, s.level < 5 ? 2 : 3); let v = 0;
-    while (keys(need).length < n) { const d = list[Math.floor(C.rnd() * list.length)]; if (!need[d]) { need[d] = 2 + Math.floor(C.rnd() * 3); v += need[d] * D.DISHES[d].price; } }
-    const gs = keys(D.GUESTS); s.order = { need, coins: Math.round(v * 1.6 / 5) * 5, who: gs[Math.floor(C.rnd() * gs.length)] };
+    while (keys(need).length < n) { const d = list[Math.floor(C.rnd() * list.length)]; if (!need[d]) { need[d] = 2 + Math.floor(C.rnd() * 3); v += need[d] * C.price(s, d); } }
+    const gs = keys(D.GUESTS); s.order = { need, coins: Math.round(v * D.ORDER.pay / 5) * 5, who: gs[Math.floor(C.rnd() * gs.length)] };
   };
   C.orderReady = s => !!s.order && keys(s.order.need).every(d => (s.stock[d] || 0) >= s.order.need[d]);
   C.deliver = (s, ev) => {
     if (!C.orderReady(s)) return 0;
     for (const d of keys(s.order.need)) s.stock[d] -= s.order.need[d];
-    const c = s.order.coins; s.coins += c; s.ordersMade++; stat(s, 'orders'); C.addXp(s, Math.round(c / 8), ev); s.order = null; C.makeOrder(s); return c;
+    const c = s.order.coins; s.coins += c; s.ordersMade++; stat(s, 'orders'); C.addXp(s, Math.round(c / 8), ev); s.order = null; s.orderAt = s.t + D.ORDER.next * 1000; return c;
   };
+  C.swapOrder = s => { if (!s.order) return false; s.order = null; s.orderAt = s.t + D.ORDER.swap * 1000; return true; };
   C.miniReward = (s, game, score, day) => {
     if (s.mini.day !== day) { s.mini.day = day; s.mini.n = 0; }
     const full = s.mini.n < D.MINI_FULL_PER_DAY; s.mini.n++;
@@ -289,23 +304,24 @@
       if (s.timers[id] >= D.STAFF[id].every[lv - 1] / C.boost(s, id)) // a cosy room makes the pig quicker
         { s.timers[id] = 0; const e = work[id](s, now, ev); if (e) ev.push(e); }
     }
-    if (!s.order && s.level >= 3) C.makeOrder(s);
+    if (!s.order && s.level >= D.ORDER.level && now >= s.orderAt) C.makeOrder(s);
     C.stepRooms(s, dt);
   };
   C.offline = (s, sec) => {
-    const h = Math.min(sec / 3600, D.OFFLINE_MAX_H), n = keys(s.staff).length;
-    if (!n || sec < 120) return 0;
-    const avg = C.dishes(s).reduce((a, d) => a + D.DISHES[d].price, 0) / C.dishes(s).length;
-    const c = Math.round(h * avg * (4 + n * 4) * (s.staff.james ? 1 + s.staff.james * 0.5 : 0.5));
+    const O = D.OFFLINE, h = Math.min(sec / 3600, O.maxH), n = keys(s.staff).length;
+    if (!n || sec < O.minSec) return 0;
+    const l = C.dishes(s), avg = l.reduce((a, d) => a + C.price(s, d), 0) / l.length;
+    const c = Math.round(h * avg * (O.base + n * O.perPig) * (O.alone + (s.staff.james ? O.alone + s.staff.james * O.james : 0)));
     s.coins += c; return c;
   };
   // Advances to `now`. A long gap (phone locked) pauses the guests and pays the offline income.
   C.tick = (s, now) => { const ev = advance(s, now), id = C.atDoor(s); if (id && !s.told[id]) { s.told[id] = 1; ev.push({ type: 'arrive', who: id }); } return ev; };
   function advance(s, now) {
     const ev = [];
-    if (now < s.t) { for (const p of s.plots) p.start = Math.min(p.start, now); for (const k of keys(s.stations)) for (const j of s.stations[k].jobs) j.start = Math.min(j.start, now); s.t = now; return ev; }
-    const sec = (now - s.t) / 1000; s.t = now;
-    if (sec > 30) { const coins = C.offline(s, sec); if (coins) ev.push({ type: 'offline', coins, sec }); return ev; }
+    if (now < s.t) { for (const p of s.plots) p.start = Math.min(p.start, now); for (const k of keys(s.stations)) for (const j of s.stations[k].jobs) j.start = Math.min(j.start, now); s.orderAt = Math.min(s.orderAt, now + D.ORDER.next * 1000); s.seen = Math.min(Math.max(s.seen, s.t), now + 864e5); s.t = now; return ev; }
+    // Time that was paid once is not paid again when the clock goes back and forth (at most a day is held back after a wrong clock).
+    const sec = (now - s.t) / 1000, fresh = (now - Math.max(s.t, s.seen)) / 1000; s.t = now; s.seen = Math.max(now, s.seen);
+    if (sec > 30) { const coins = C.offline(s, Math.max(0, fresh)); if (coins) ev.push({ type: 'offline', coins, sec }); return ev; }
     let left = sec; while (left > 1e-6) { const dt = Math.min(0.5, left); C.step(s, dt, now, ev); left -= dt; }
     return ev;
   }

@@ -10,8 +10,8 @@
   add('bed', 'floor', [
     ['bed_nest', 'Brick nest', 60, 1, 4, NEST], ['bed_nest_moss', 'Moss nest', 60, 1, 4, NEST], ['bed_nest_dusk', 'Dusk nest', 60, 2, 4, NEST],
     ['bed_wood', 'Patchwork bed', 260, 4, 8, { w: 60, dp: 14, h: 24, use: 'sleep', seat: 18 }],
-    ['hammock', 'Hammock', 380, 6, 9, { w: 62, dp: 12, h: 30, use: 'sleep', seat: 21 }],
-    ['bed_canopy', 'Canopy bed', 900, 9, 15, { w: 64, dp: 14, h: 50, use: 'sleep', seat: 17 }],
+    ['hammock', 'Hammock', 600, 6, 9, { w: 62, dp: 12, h: 30, use: 'sleep', seat: 21 }],
+    ['bed_canopy', 'Canopy bed', 2400, 9, 15, { w: 64, dp: 14, h: 50, use: 'sleep', seat: 17 }],
     ['sig_kuki', 'Meadow bed', 0, 1, 7, { w: 58, dp: 15, h: 14, use: 'sleep', seat: 11, own: 'kuki' }],
     ['sig_glen', 'Knitted basket', 0, 1, 7, { w: 58, dp: 14, h: 24, use: 'sleep', seat: 21, own: 'glen' }]]);
   add('seat', 'floor', [
@@ -21,10 +21,10 @@
   add('table', 'floor', [
     ['table_side', 'Side table', 45, 1, 2, { w: 20, dp: 7, h: 20, top: 20 }], ['table_low', 'Low table', 90, 2, 3, { w: 42, dp: 10, h: 20, top: 18 }],
     ['toy_chest', 'Toy chest', 110, 2, 3, { w: 36, dp: 9, h: 24, top: 24, use: 'look' }], ['dresser', 'Dresser', 190, 3, 5, { w: 42, dp: 10, h: 34, top: 33, use: 'look' }],
-    ['shelf_tall', 'Tall bookshelf', 340, 4, 8, { w: 42, dp: 9, h: 60, use: 'read' }]]);
+    ['shelf_tall', 'Tall bookshelf', 450, 4, 8, { w: 42, dp: 9, h: 60, use: 'read' }]]);
   add('care', 'floor', [
     ['bowl', 'Veggie bowl', 20, 1, 2, { w: 22, dp: 6, h: 8, use: 'eat' }], ['hay_rack', 'Hay rack', 120, 1, 5, { w: 40, dp: 8, h: 34, use: 'eat' }],
-    ['bath', 'Bubble bath', 420, 5, 9, { w: 54, dp: 12, h: 30, use: 'bath', seat: 15 }], ['mirror', 'Standing mirror', 170, 3, 4, { w: 22, dp: 7, h: 40, use: 'mirror' }],
+    ['bath', 'Bubble bath', 800, 5, 9, { w: 54, dp: 12, h: 30, use: 'bath', seat: 15 }], ['mirror', 'Standing mirror', 170, 3, 4, { w: 22, dp: 7, h: 40, use: 'mirror' }],
     ['sig_ned', 'Snack stall', 0, 1, 8, { w: 58, dp: 13, h: 44, use: 'eat', own: 'ned' }]]);
   add('play', 'floor', [
     ['house', 'Wooden house', 300, 3, 8, { w: 56, dp: 15, h: 50, use: 'hide' }], ['tunnel', 'Tunnel', 160, 2, 5, { w: 64, dp: 12, h: 28, use: 'hide' }],
@@ -34,14 +34,14 @@
   add('light', 'floor', [
     ['lamp_floor_on', 'Floor lamp', 90, 1, 3, { w: 14, dp: 5, h: 28, light: 24 }], ['lamp_mushroom_on', 'Mushroom lamp', 130, 3, 4, { w: 16, dp: 5, h: 18, light: 14 }],
     ['lamp_star_on', 'Star lamp', 180, 4, 4, { w: 14, dp: 5, h: 28, light: 26 }], ['lamp_arc_on', 'Arc lamp', 240, 5, 5, { w: 28, dp: 6, h: 44, light: 32 }],
-    ['fireplace_on', 'Fireplace', 700, 7, 12, { w: 46, dp: 9, h: 44, n: 4, light: 14, use: 'warm' }], ['brazier_on', 'Brazier', 150, 4, 3, { w: 14, dp: 5, h: 14, n: 4, light: 11 }], ['torch_on', 'Torch', 110, 4, 3, { w: 8, dp: 4, h: 28, n: 4, light: 24 }]]);
+    ['fireplace_on', 'Fireplace', 1800, 7, 12, { w: 46, dp: 9, h: 44, n: 4, light: 14, use: 'warm' }], ['brazier_on', 'Brazier', 150, 4, 3, { w: 14, dp: 5, h: 14, n: 4, light: 11 }], ['torch_on', 'Torch', 110, 4, 3, { w: 8, dp: 4, h: 28, n: 4, light: 24 }]]);
   add('light', 'small', [['candle_on', 'Candle', 20, 1, 1, { w: 10, n: 4, light: 10 }], ['lamp_oil_on', 'Oil lamp', 55, 2, 2, { w: 10, n: 4, light: 9 }], ['lamp_salt_on', 'Salt lamp', 80, 3, 2, { w: 12, n: 4, light: 8 }], ['lamp_lava_on', 'Lava lamp', 120, 5, 3, { w: 12, n: 4, light: 16 }]]);
   add('plant', 'floor', [['plant_big', 'Monstera', 110, 2, 4, { w: 30, dp: 7, h: 40 }], ['plant_lemon', 'Lemon tree', 170, 4, 5, { w: 28, dp: 7, h: 40 }]]);
   add('plant', 'small', [['plant_fern', 'Fern', 20, 1, 1, { w: 12 }], ['plant_cactus', 'Cactus', 25, 1, 1, { w: 12 }], ['plant_flowers', 'Tulips', 30, 2, 2, { w: 12 }]]);
   add('small', 'small', [['plush', 'Carrot plush', 40, 1, 2, { w: 16 }], ['books', 'Books', 30, 1, 1, { w: 16 }]]);
-  add('music', 'small', [['player_turntable_on', 'Turntable', 60, 1, 3, { w: 26, n: 4, use: 'music' }], ['player_portable_on', 'Portable player', 120, 2, 3, { w: 26, n: 4, use: 'music' }], ['player_gramophone_on', 'Gramophone', 320, 6, 6, { w: 30, n: 4, use: 'music' }],
-    ['player_cassette_on', 'Cassette deck', 450, 6, 6, { w: 28, n: 4, use: 'music' }], ['player_boombox_on', 'Boombox', 700, 7, 7, { w: 30, n: 4, use: 'music', light: 8 }]]);
-  add('music', 'floor', [['player_jukebox_on', 'Jukebox', 1200, 8, 12, { w: 28, dp: 8, h: 30, n: 4, use: 'music', light: 18 }]]);
+  add('music', 'small', [['player_turntable_on', 'Turntable', 60, 1, 3, { w: 26, n: 4, use: 'music' }], ['player_portable_on', 'Portable player', 120, 2, 3, { w: 26, n: 4, use: 'music' }], ['player_gramophone_on', 'Gramophone', 450, 6, 6, { w: 30, n: 4, use: 'music' }],
+    ['player_cassette_on', 'Cassette deck', 900, 6, 6, { w: 28, n: 4, use: 'music' }], ['player_boombox_on', 'Boombox', 1800, 7, 7, { w: 30, n: 4, use: 'music', light: 8 }]]);
+  add('music', 'floor', [['player_jukebox_on', 'Jukebox', 4000, 8, 12, { w: 28, dp: 8, h: 30, n: 4, use: 'music', light: 18 }]]);
   add('rug', 'rug', [
     ['rug_oval', 'Brick oval', 80, 1, 3, { w: 84, dp: 17 }], ['rug_oval_moss', 'Moss oval', 80, 2, 3, { w: 84, dp: 17 }], ['rug_oval_dusk', 'Dusk oval', 80, 2, 3, { w: 84, dp: 17 }],
     ['rug_flower', 'Flower', 100, 3, 4, { w: 68, dp: 17 }], ['rug_long', 'Stripes', 120, 3, 4, { w: 88, dp: 16 }], ['rug_love', 'Hearts', 180, 5, 5, { w: 94, dp: 18 }]]);
@@ -67,6 +67,6 @@
   // Throwing a pig. max = fastest throw, wall = speed kept after a wall, bounce = after the floor, hop = slowest landing that bounces,
   // hard = landing speed that makes the pig dizzy, slide = how fast it stops on the floor. The screen values are for pigs walking across the game (CSS pixels).
   D.TOSS = { maxX: 520, maxD: 70, maxZ: 400, wall: .3, bounce: .28, hop: 190, hard: 330, slide: 6, screen: { gravity: 1670, max: 2600, hard: 1330, bounce: .25, hop: 700, stay: [5, 10] } };
-  D.ROOM = { width: [240, 330, 420], grow: [600, 2500], max: 45, cosy: [12, 34, 52, 75, 100], work: 0.06, wishEvery: 75, friendGift: ['plush', 'pouf', 'lamp_star_on', 'plant_lemon', 'sofa_plum'] };
+  D.ROOM = { width: [240, 330, 420], grow: [600, 6000], max: 45, cosy: [12, 34, 52, 75, 100], work: 0.06, wishEvery: 75, friendGift: ['plush', 'pouf', 'lamp_star_on', 'plant_lemon', 'sofa_plum'] };
   if (typeof module !== 'undefined') module.exports = D;
 })(typeof window !== 'undefined' ? window : globalThis);

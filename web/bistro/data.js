@@ -23,47 +23,56 @@
   // need = vegetables for one batch of two portions; price is per portion
   D.DISHES = {
     garden_salad: { name: 'Garden salad', at: 'board', need: { romaine_lettuce: 1, carrot: 1 }, time: 6, price: 9, level: 1 },
-    carrot_soup: { name: 'Carrot soup', at: 'pot', need: { carrot: 3 }, time: 10, price: 13, level: 2 },
-    cucumber_rolls: { name: 'Cucumber rolls', at: 'board', need: { cucumber: 2, carrot: 1 }, time: 9, price: 15, level: 2 },
-    carrot_muffin: { name: 'Carrot muffin', at: 'oven', need: { carrot: 4 }, time: 16, price: 19, level: 3 },
-    parsley_bread: { name: 'Parsley bread', at: 'oven', need: { parsley: 3 }, time: 19, price: 23, level: 3 },
-    tomato_soup: { name: 'Tomato soup', at: 'pot', need: { cherry_tomato: 3, parsley: 1 }, time: 18, price: 28, level: 4 },
-    herb_noodles: { name: 'Herb noodles', at: 'pot', need: { parsley: 2, carrot: 2 }, time: 20, price: 31, level: 5 },
-    veggie_wrap: { name: 'Kale wrap', at: 'board', need: { kale: 2, cucumber: 2 }, time: 16, price: 35, level: 5 },
-    stuffed_pepper: { name: 'Stuffed pepper', at: 'oven', need: { bell_pepper: 2, parsley: 1 }, time: 26, price: 42, level: 6 },
-    pepper_chili: { name: 'Pepper chili', at: 'pot', need: { bell_pepper: 2, cherry_tomato: 2 }, time: 28, price: 48, level: 7 },
-    zucchini_tart: { name: 'Zucchini tart', at: 'oven', need: { zucchini: 3 }, time: 32, price: 56, level: 8 },
-    green_stew: { name: 'Green stew', at: 'pot', need: { zucchini: 2, kale: 2 }, time: 30, price: 60, level: 8 },
-    rainbow_bowl: { name: 'Rainbow bowl', at: 'board', need: { carrot: 1, cucumber: 1, bell_pepper: 1, romaine_lettuce: 1 }, time: 24, price: 66, level: 9 },
-    blueberry_pie: { name: 'Blueberry pie', at: 'oven', need: { blueberry: 4 }, time: 38, price: 78, level: 10 },
-    berry_parfait: { name: 'Berry parfait', at: 'board', need: { blueberry: 3 }, time: 26, price: 74, level: 11 },
-    garden_pizza: { name: 'Garden pizza', at: 'oven', need: { cherry_tomato: 3, bell_pepper: 1, parsley: 1 }, time: 40, price: 92, level: 12 },
-    party_cake: { name: 'Party cake', at: 'oven', need: { carrot: 4, blueberry: 4 }, time: 55, price: 130, level: 14 }
+    carrot_soup: { name: 'Carrot soup', at: 'pot', need: { carrot: 3 }, time: 10, price: 12, level: 2 },
+    cucumber_rolls: { name: 'Cucumber rolls', at: 'board', need: { cucumber: 2, carrot: 1 }, time: 9, price: 13, level: 2 },
+    carrot_muffin: { name: 'Carrot muffin', at: 'oven', need: { carrot: 4 }, time: 16, price: 16, level: 3 },
+    parsley_bread: { name: 'Parsley bread', at: 'oven', need: { parsley: 3 }, time: 19, price: 18, level: 3 },
+    tomato_soup: { name: 'Tomato soup', at: 'pot', need: { cherry_tomato: 3, parsley: 1 }, time: 18, price: 21, level: 4 },
+    herb_noodles: { name: 'Herb noodles', at: 'pot', need: { parsley: 2, carrot: 2 }, time: 20, price: 23, level: 5 },
+    veggie_wrap: { name: 'Kale wrap', at: 'board', need: { kale: 2, cucumber: 2 }, time: 16, price: 25, level: 5 },
+    stuffed_pepper: { name: 'Stuffed pepper', at: 'oven', need: { bell_pepper: 2, parsley: 1 }, time: 26, price: 28, level: 6 },
+    pepper_chili: { name: 'Pepper chili', at: 'pot', need: { bell_pepper: 2, cherry_tomato: 2 }, time: 28, price: 31, level: 7 },
+    zucchini_tart: { name: 'Zucchini tart', at: 'oven', need: { zucchini: 3 }, time: 32, price: 34, level: 8 },
+    green_stew: { name: 'Green stew', at: 'pot', need: { zucchini: 2, kale: 2 }, time: 30, price: 36, level: 8 },
+    rainbow_bowl: { name: 'Rainbow bowl', at: 'board', need: { carrot: 1, cucumber: 1, bell_pepper: 1, romaine_lettuce: 1 }, time: 24, price: 40, level: 9 },
+    blueberry_pie: { name: 'Blueberry pie', at: 'oven', need: { blueberry: 4 }, time: 38, price: 45, level: 10 },
+    berry_parfait: { name: 'Berry parfait', at: 'board', need: { blueberry: 3 }, time: 26, price: 43, level: 11 },
+    garden_pizza: { name: 'Garden pizza', at: 'oven', need: { cherry_tomato: 3, bell_pepper: 1, parsley: 1 }, time: 40, price: 50, level: 12 },
+    party_cake: { name: 'Party cake', at: 'oven', need: { carrot: 4, blueberry: 4 }, time: 55, price: 64, level: 14 }
   };
   D.STOCK_CAP = 12;         // portions of one dish
   D.VEG_CAP = 99;
-  D.PLOT_COST = [0, 0, 0, 40, 90, 180, 340, 600, 1000, 1600, 2400, 3500];
-  D.TABLE_COST = [0, 0, 80, 260, 700, 1600];
+  D.PLOT_COST = [0, 0, 0, 40, 90, 200, 500, 1200, 2600, 5000, 9000, 15000];
+  D.TABLE_COST = [0, 0, 80, 400, 1800, 7000];
   D.TABLE_LEVEL = [1, 1, 3, 5, 7, 9];
-  D.UPGRADE_COST = [120, 380, 950, 2200];          // station level 1->2, 2->3 ...
+  D.UPGRADE_COST = [120, 900, 4500, 16000];         // station level 1->2, 2->3 ...
   D.STATION_SLOTS = [1, 2, 2, 3, 3];
   D.STATION_SPEED = [1, 1, 1.35, 1.35, 1.8];
   D.SPAWN = 7;              // seconds between guests
   D.PATIENCE = 80;
   D.WALK = 2.6; D.EAT = 5; D.LEAVE = 2.4;
-  D.XP_BASE = 14; D.XP_POW = 1.75;
+  D.XP_BASE = 14; D.XP_POW = 2;
   // The order is the order in which the pigs join: each one waits for the one before.
   D.STAFF = {
-    kuki: { name: 'Kuki', job: 'Gardener', text: 'Harvests ripe beds and plants again', about: 'Lives here from the first day.', level: 2, cost: [90, 700, 2200], every: [6, 3.8, 2.2] },
-    ned: { name: 'Ned', job: 'Cook', text: 'Cooks what guests are asking for', about: 'Kuki\u2019s best friend. Never far away.', level: 4, cost: [260, 1200, 3400], every: [6, 4, 2.4] },
-    james: { name: 'James', job: 'Cashier', text: 'Bigger tips, and earns while you are away', about: 'Counts everything twice.', level: 5, cost: [100, 1500, 4000], tip: [0.15, 0.3, 0.5] },
-    glen: { name: 'Glen', job: 'Waiter', text: 'Carries dishes to the tables', about: 'Quick feet, quiet voice.', level: 6, cost: [100, 1900, 4800], every: [5, 3.2, 1.8] },
-    racuch: { name: 'Racuch', job: 'Host', text: 'More guests, and they wait longer', about: 'Knows every guest by name.', level: 7, cost: [100, 2400, 6000], host: [0.2, 0.4, 0.7] }
+    kuki: { name: 'Kuki', job: 'Gardener', text: 'Harvests ripe beds and plants again', about: 'Lives here from the first day.', level: 2, cost: [90, 1800, 12000], every: [6, 3.8, 2.2] },
+    ned: { name: 'Ned', job: 'Cook', text: 'Cooks what guests are asking for', about: 'Kuki\u2019s best friend. Never far away.', level: 4, cost: [260, 3500, 20000], every: [6, 4, 2.4] },
+    james: { name: 'James', job: 'Cashier', text: 'Bigger tips, and earns while you are away', about: 'Counts everything twice.', level: 5, cost: [100, 8000, 30000], tip: [0.15, 0.3, 0.5] },
+    glen: { name: 'Glen', job: 'Waiter', text: 'Carries dishes to the tables', about: 'Quick feet, quiet voice.', level: 6, cost: [100, 10000, 36000], every: [5, 3.2, 1.8] },
+    racuch: { name: 'Racuch', job: 'Host', text: 'More guests, and they wait longer', about: 'Knows every guest by name.', level: 7, cost: [100, 12000, 45000], host: [0.2, 0.4, 0.7] }
   };
   // Who comes when: real days since the first start of the game. The clock also runs while the game is closed, a pig waits
   // at the door until somebody opens, and nobody jumps the queue. Kuki and Ned are here from the start (Ned cooks from level 4).
   D.ARRIVALS = { kuki: 0, ned: 0, james: 90, glen: 105, racuch: 130 };
-  D.OFFLINE_MAX_H = 6;
+  // While the game is closed: one hour brings (base + perPig * pigs) average dishes, James adds to it. At most maxH hours.
+  D.OFFLINE = { maxH: 6, minSec: 120, base: 3, perPig: 2, alone: .5, james: .25 };
+  // Nobody touched the game for `after` seconds: guests come this many times less often (the Windows app can stay open all day).
+  D.QUIET = { after: 600, slower: 25 };
+  // Party orders: pays `pay` times the menu price; seconds until the next one after a delivery, and after sending one away.
+  D.ORDER = { level: 3, pay: 2.5, next: 300, swap: 60 };
+  // Recipe stars: batches cooked before a star can be earned, its price in menu prices of the dish, and what a star adds to the dish.
+  D.RECIPE = { cooked: [5, 15, 40, 90, 180], cost: [15, 50, 150, 700, 2500], more: .08 };
+  // A feast for the whole town: every one costs `grow` times more than the last and adds charm for good, so coins never run out of use.
+  D.FEAST = { level: 12, cost: 20000, grow: 1.2, charm: 1 };
   D.GUESTS = {
     olive: { name: 'Olive', fav: 'garden_salad', note: 'Comes for lunch, stays for the window seat.' },
     domino: { name: 'Domino', fav: 'carrot_soup', note: 'Counts the floor tiles while waiting.' },
@@ -77,18 +86,18 @@
   D.FRIEND_STEPS = [3, 8, 16, 28, 45];             // visits served for heart 1..5
   D.FRIEND_GIFT = [40, 90, 200, 420, 900];
   D.DECOR = {
-    wallpaper: { name: 'Wallpaper', items: { wallpaper_cream: ['Oat cream', 0, 0], wallpaper_mint: ['Mint stripes', 120, 2], wallpaper_peach: ['Hay gold', 180, 2], wallpaper_sky: ['Little clouds', 260, 3], wallpaper_lilac: ['Plum diamonds', 420, 4], wallpaper_night: ['Starry night', 800, 6] } },
-    floor: { name: 'Floor', items: { floor_wood: ['Oak planks', 0, 0], floor_wood_light: ['Birch planks', 140, 2], floor_tiles_checker: ['Bakery checker', 220, 3], floor_stone: ['Old stone', 300, 3], floor_playroom_2: ['Woven straw', 420, 4], floor_pig_james: ['Blue slate', 700, 5] } },
-    table: { name: 'Tables', items: { table_wood: ['Plain oak', 0, 0], table_cream: ['Cream cloth', 240, 3], table_mint: ['Mint cloth', 480, 5] } },
+    wallpaper: { name: 'Wallpaper', items: { wallpaper_cream: ['Oat cream', 0, 0], wallpaper_mint: ['Mint stripes', 120, 2], wallpaper_peach: ['Hay gold', 180, 2], wallpaper_sky: ['Little clouds', 260, 3], wallpaper_lilac: ['Plum diamonds', 700, 4], wallpaper_night: ['Starry night', 2400, 6] } },
+    floor: { name: 'Floor', items: { floor_wood: ['Oak planks', 0, 0], floor_wood_light: ['Birch planks', 140, 2], floor_tiles_checker: ['Bakery checker', 220, 3], floor_stone: ['Old stone', 300, 3], floor_playroom_2: ['Woven straw', 700, 4], floor_pig_james: ['Blue slate', 1800, 5] } },
+    table: { name: 'Tables', items: { table_wood: ['Plain oak', 0, 0], table_cream: ['Cream cloth', 240, 3], table_mint: ['Mint cloth', 900, 5] } },
     cushion: { name: 'Cushions', items: { cushion_red: ['Brick', 0, 0], cushion_green: ['Moss', 100, 2], cushion_blue: ['Dusk', 160, 2] } },
-    candle: { name: 'Table lights', items: { candle_on: ['Candles', 0, 0], lamp_salt_on: ['Salt lamps', 180, 2], lamp_oil_on: ['Oil lamps', 260, 3], lamp_lava_on: ['Lava lamps', 440, 4] } },
-    lights: { name: 'Lights', items: { none: ['No lights', 0, 0], fairy_lights_on: ['Fairy lights', 200, 4], bunting: ['Bunting', 150, 3], pendant: ['Green pendants', 380, 5] } },
-    hearth: { name: 'Main spot', items: { bookshelf: ['Bookshelf', 0, 0], sofa_cosy: ['Cosy sofa', 350, 4], player_jukebox_on: ['Jukebox', 650, 6], fireplace_on: ['Fireplace', 1200, 9] } },
-    corner: { name: 'Corner', items: { plant_fern: ['Fern', 0, 0], plant_flowers: ['Tulips', 60, 1], lamp_floor_on: ['Floor lamp', 160, 3], lamp_mushroom_on: ['Mushroom lamp', 260, 4], lamp_star_on: ['Star lamp', 420, 5], lamp_arc_on: ['Arc lamp', 560, 6] } },
+    candle: { name: 'Table lights', items: { candle_on: ['Candles', 0, 0], lamp_salt_on: ['Salt lamps', 180, 2], lamp_oil_on: ['Oil lamps', 260, 3], lamp_lava_on: ['Lava lamps', 750, 4] } },
+    lights: { name: 'Lights', items: { none: ['No lights', 0, 0], fairy_lights_on: ['Fairy lights', 200, 4], bunting: ['Bunting', 150, 3], pendant: ['Green pendants', 600, 5] } },
+    hearth: { name: 'Main spot', items: { bookshelf: ['Bookshelf', 0, 0], sofa_cosy: ['Cosy sofa', 500, 4], player_jukebox_on: ['Jukebox', 1600, 6], fireplace_on: ['Fireplace', 5000, 9] } },
+    corner: { name: 'Corner', items: { plant_fern: ['Fern', 0, 0], plant_flowers: ['Tulips', 60, 1], lamp_floor_on: ['Floor lamp', 160, 3], lamp_mushroom_on: ['Mushroom lamp', 260, 4], lamp_star_on: ['Star lamp', 700, 5], lamp_arc_on: ['Arc lamp', 1200, 6] } },
     wall: { name: 'Wall picture', items: { picture_carrot: ['Carrot', 0, 0], wall_clock: ['Clock', 70, 1], picture_pig: ['Portrait', 110, 2], picture_sunset: ['Sunset', 170, 3], hanging_planter: ['Planter', 150, 2] } },
-    rug: { name: 'Rug', items: { none: ['No rug', 0, 0], rug_stripes: ['Stripes', 0, 1], rug_heart: ['Heart', 190, 3], rug_round_pink: ['Round pink', 230, 3], rug_fringed: ['Fringed', 400, 4] } },
-    path: { name: 'Garden lamps', items: { lantern_garden_on: ['Lanterns', 0, 0], torch_on: ['Torches', 220, 3], lamp_post_on: ['Street lamps', 380, 4] } },
-    yard: { name: 'Garden corner', items: { flowerbed_tulip: ['Tulip bed', 0, 0], bird_bath: ['Bird bath', 130, 2], brazier_on: ['Brazier', 260, 3], campfire_base: ['Campfire', 620, 6] } }
+    rug: { name: 'Rug', items: { none: ['No rug', 0, 0], rug_stripes: ['Stripes', 0, 1], rug_heart: ['Heart', 190, 3], rug_round_pink: ['Round pink', 230, 3], rug_fringed: ['Fringed', 650, 4] } },
+    path: { name: 'Garden lamps', items: { lantern_garden_on: ['Lanterns', 0, 0], torch_on: ['Torches', 220, 3], lamp_post_on: ['Street lamps', 600, 4] } },
+    yard: { name: 'Garden corner', items: { flowerbed_tulip: ['Tulip bed', 0, 0], bird_bath: ['Bird bath', 130, 2], brazier_on: ['Brazier', 260, 3], campfire_base: ['Campfire', 1500, 6] } }
   };
   D.LAMP_SPOTS = ['hearth', 'corner', 'lights', 'candle', 'path', 'yard'];
   // How each lamp shines: c colour, r reach in pixels, k strength, f flicker (or pulse: a slow swell this fast),
@@ -129,7 +138,17 @@
     { text: 'Serve 150 guests', stat: 'served', n: 150, coins: 500, place: 'bistro' },
     { text: 'Deliver 5 party orders', stat: 'orders', n: 5, coins: 600, sheet: 'orders' },
     { text: 'Make a room perfect: 5 stars', stat: 'cosy', n: 5, coins: 900, place: 'room', room: 1 },
-    { text: 'Serve 400 guests', stat: 'served', n: 400, coins: 1500, place: 'bistro' }
+    { text: 'Serve 400 guests', stat: 'served', n: 400, coins: 1500, place: 'bistro' },
+    { text: 'Give a recipe its first star', stat: 'recipes', n: 1, coins: 200, sheet: 'recipes' },
+    { text: 'Earn 10 recipe stars', stat: 'recipes', n: 10, coins: 1000, sheet: 'recipes' },
+    { text: 'Deliver 25 party orders', stat: 'orders', n: 25, coins: 2000, sheet: 'orders' },
+    { text: 'Serve 1000 guests', stat: 'served', n: 1000, coins: 2500, place: 'bistro' },
+    { text: 'Finish 8 crystal pictures', stat: 'pictures', n: 8, coins: 2500, sheet: 'coloring' },
+    { text: 'Earn 30 recipe stars', stat: 'recipes', n: 30, coins: 5000, sheet: 'recipes' },
+    { text: 'Make 60 wishes come true', stat: 'wishes', n: 60, coins: 4000, place: 'room', room: 1 },
+    { text: 'Serve 4000 guests', stat: 'served', n: 4000, coins: 8000, place: 'bistro' },
+    { text: 'Earn 60 recipe stars', stat: 'recipes', n: 60, coins: 15000, sheet: 'recipes' },
+    { text: 'Master every recipe', stat: 'recipes', n: 85, coins: 50000, sheet: 'recipes' }
   ];
   D.MINI_FULL_PER_DAY = 6;
   D.PICTURE_COINS = 60;

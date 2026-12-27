@@ -86,7 +86,37 @@ for (const g in D.GUESTS) assert(D.DISHES[D.GUESTS[g].fav], 'favourite of ' + g)
   for (const p of P) { assert.strictEqual(p.cells.length, p.w * p.h, p.id); assert(p.pal.length <= 14 && D.PICTURE_SIZE[p.set]); const used = new Set(p.cells); assert.strictEqual(used.size, p.pal.length, p.id + ' colours'); for (const c of used) assert(p.pal[c.charCodeAt(0) - 97]); }
   const a = Uint8Array.from({ length: 1000 }, () => C.rnd() < .5 ? 1 : 0); assert.deepStrictEqual(C.unpackCells(C.packCells(a), 1000), a); assert.strictEqual(C.unpackCells('*!', 9).reduce((x, y) => x + y), 0);
   const s = C.newState(T0); s.art.chef = { b: '', n: 0, done: true }; const c = s.coins; assert(C.finishPicture(s, 'chef', 'big') > 100); assert(s.coins > c); assert.strictEqual(C.finishPicture(s, 'chef', 'big'), 0);
-  assert.deepStrictEqual(C.load({ art: { chef: { f: { 1: 2 }, done: true }, soup: { f: { 1: 2 } } } }, T0).art, { chef: { b: '', n: 0, done: true } }); // saves of the first version
+  assert.deepStrictEqual(C.load({ art: { chef: { f: { 1: 2 }, done: true }, soup: { f: { 1: 2 } } } }, T0).art, { chef: { b: '', n: 0, done: true, paid: true } }); // saves of the first version
+}
+{ // edge cases of the economy
+  const copy = (s, now) => C.load(JSON.parse(JSON.stringify(s)), now), MIN = 6e4, H = 36e5;
+  // a finished picture is paid once, also after a reload
+  let s = C.newState(T0); s.art.chef = { b: '', n: 0, done: true }; assert(C.finishPicture(s, 'chef', 'big') > 0); s = copy(s, T0); assert.strictEqual(C.finishPicture(s, 'chef', 'big'), 0);
+  // a guest who was eating pays when the game is closed, one who was waiting does not
+  s = C.newState(T0); Object.assign(s.tables[0], { phase: 'eat', guest: Object.keys(D.GUESTS)[0], dish: 'garden_salad' }); Object.assign(s.tables[1], { phase: 'wait', guest: Object.keys(D.GUESTS)[1], dish: 'garden_salad' }); let c = s.coins; let q = copy(s, T0 + 1000);
+  assert(q.coins > c && q.coins < c + 40); assert.strictEqual(copy(q, T0 + 2000).coins, q.coins, 'only once');
+  // the clock goes forward, back and forward again: the same hours are paid once
+  s = C.newState(T0); s.staff.kuki = 1; C.tick(s, T0 + 6 * H); c = s.coins; assert(c > 30); C.tick(s, T0); C.tick(s, T0 + 6 * H); assert.strictEqual(s.coins, c); s = copy(s, T0); C.tick(s, T0 + 6 * H); assert.strictEqual(s.coins, c, 'also after a reload'); C.tick(s, T0 + 12 * H); assert(s.coins > c);
+  s = C.newState(T0); s.staff.kuki = 1; C.tick(s, T0 + 9000 * H); C.tick(s, T0); c = s.coins; C.tick(s, T0 + 48 * H); assert(s.coins > c, 'a wrong clock does not stop the income for good');
+  // offline: nothing without a pig or after a short break, at most maxH hours
+  s = C.newState(T0); assert.strictEqual(C.offline(s, 6 * 3600), 0); s.staff.kuki = 1; assert.strictEqual(C.offline(s, D.OFFLINE.minSec - 1), 0); assert.strictEqual(C.offline(s, D.OFFLINE.maxH * 3600), C.offline(s, 1e9));
+  // party orders: a break after a delivery and after sending one away
+  s = C.newState(T0); s.level = 5; C.tick(s, T0 + 1000); assert(s.order); s.stock = { ...s.order.need }; assert(C.deliver(s, []) > 0 && !s.order); assert.strictEqual(C.deliver(s, []), 0); let t = T0 + 1000; const until = x => { while (t < x) C.tick(s, t += 1000); };
+  until(T0 + D.ORDER.next * 1000 - 1000); assert(!s.order); assert(!C.swapOrder(s), 'nothing to swap'); until(T0 + D.ORDER.next * 1000 + 3000); assert(s.order); assert(C.swapOrder(s) && !s.order); s = copy(s, t); C.tick(s, t += 1000); assert(!s.order, 'the break survives a reload'); until(t + D.ORDER.swap * 1000 + 1000); assert(s.order);
+  C.swapOrder(s); C.tick(s, T0 - 48 * H); assert(s.orderAt <= T0 - 48 * H + D.ORDER.next * 1000, 'the clock went back: no endless wait');
+  assert.strictEqual(C.load({ level: 5, order: { need: {}, coins: 1e9 } }, T0).order, null, 'an empty order is not a gift');
+  // recipe stars
+  s = C.newState(T0); s.coins = 1e9; assert(!C.perfect(s, 'garden_salad'), 'not cooked yet'); assert(!C.perfect(s, 'nothing')); s.stats.dish_garden_salad = 1e4; s.stats.dish_party_cake = 1e4; assert(!C.perfect(s, 'party_cake'), 'level');
+  let p = C.price(s, 'garden_salad'); for (let n = 0; n < D.RECIPE.cost.length; n++) { const was = s.coins, cost = C.starCost(s, 'garden_salad'); assert(cost > 0 && C.perfect(s, 'garden_salad')); assert.strictEqual(s.coins, was - cost); assert(C.price(s, 'garden_salad') > p); p = C.price(s, 'garden_salad'); } assert(!C.perfect(s, 'garden_salad'), 'five at most');
+  assert.strictEqual(copy(s, T0).recipes.garden_salad, 5); assert.deepStrictEqual(C.load({ recipes: { garden_salad: 99, nothing: 3 } }, T0).recipes, { garden_salad: 5 });
+  s = C.newState(T0); s.stats.dish_garden_salad = 5; s.coins = C.starCost(s, 'garden_salad') - 1; assert(!C.perfect(s, 'garden_salad')); s.coins++; assert(C.perfect(s, 'garden_salad')); assert.strictEqual(s.coins, 0);
+  // feasts
+  s = C.newState(T0); s.coins = 1e9; assert(!C.feast(s), 'level'); s.level = D.FEAST.level; const charm = C.charm(s), f = C.feastCost(s); assert(C.feast(s)); assert(C.charm(s) > charm && C.feastCost(s) > f); assert.strictEqual(copy(s, T0).feasts, 1); s.coins = C.feastCost(s) - 1; assert(!C.feast(s));
+  // rich and very high saves stay as they are; broken numbers become playable ones
+  q = C.load({ coins: 5e7, level: 184, xp: 10, goal: 26, rooms: {}, stats: { served: 9999 } }, T0); assert.deepStrictEqual([q.coins, q.level, q.goal], [5e7, 184, 26]); assert(C.goal(q), 'new goals after the old last one');
+  for (const bad of [NaN, -5, '7', null, Infinity, {}]) { q = C.load({ coins: bad, level: bad, xp: bad, goal: bad, feasts: bad, seen: bad, orderAt: bad, recipes: bad, veg: { carrot: bad } }, T0); for (const k of ['coins', 'level', 'xp', 'goal', 'feasts', 'seen', 'orderAt']) assert(Number.isFinite(q[k]) && q[k] >= 0, k); C.tick(q, T0 + 1000); assert(Number.isFinite(q.coins)); }
+  // nobody at the screen: far fewer guests
+  const guests = quiet => { const s = C.newState(T0); s.quiet = quiet; let n = 0; for (let t = T0; t < T0 + 30 * MIN; t += 500) n += C.tick(s, t).filter(e => e.type === 'order').length; return n; }; assert(guests(true) * 3 < guests(false));
 }
 // A calm player: acts once every 1.5 s, spends money on the cheapest useful thing.
 const s = C.newState(T0); let now = T0, gaveup = 0, served = 0, stuck = 0, lastCoins = 0; const reach = {};

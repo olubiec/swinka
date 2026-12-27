@@ -42,7 +42,7 @@
 
   // ---- shop, storage, wallpaper ----
   const stat = (s, k) => { s.stats[k] = (s.stats[k] || 0) + 1; };
-  C.canBuy = (s, f) => !!F[f] && !F[f].own && s.level >= F[f].level && s.coins >= F[f].price;
+  C.canBuy = (s, f) => !!F[f] && !F[f].own && s.level >= F[f].level && s.coins >= F[f].price && (s.box[f] || 0) < 99;
   C.buyFurniture = (s, f) => { if (!C.canBuy(s, f)) return false; s.coins -= F[f].price; s.box[f] = (s.box[f] || 0) + 1; stat(s, 'furnBought'); return true; };
   C.sellPrice = f => Math.floor(F[f].price / 2);
   C.sellFurniture = (s, f) => { if (!(s.box[f] > 0) || F[f].own) return 0; if (!--s.box[f]) delete s.box[f]; const c = C.sellPrice(f); s.coins += c; return c; };

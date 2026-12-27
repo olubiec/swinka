@@ -34,3 +34,5 @@ New furniture: draw it in `tools/art/rooms_art.py`, run `python3 tools/art/bistr
 Checks: `node tools/qa/bistro-test.js`, `node tools/qa/rooms-test.js`, `node tools/qa/web-smoke.js [folder for screenshots]`.
 
 Music: "Exploring Town" by Spring Spring (CC0) is the record "Morning in the hay"; the other 23 are composed by `music.js` while they play. Font: Jersey 20 (OFL, `assets/OFL.txt`). Sounds: `assets/LICENSES/sounds.md` in the repository root. What to record or generate next, with prompts: `docs/AUDIO.md`.
+
+Prices, pace and limits: `docs/bistro-economy.md`.
