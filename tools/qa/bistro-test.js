@@ -26,6 +26,17 @@ for (const g in D.GUESTS) assert(D.DISHES[D.GUESTS[g].fav], 'favourite of ' + g)
   assert.strictEqual(C.harvest(s, 0, T0 + 3000), null); assert.strictEqual(C.harvest(s, 0, T0 + 9000), 'carrot');
   assert(!C.hire(s, 'kuki')); s.coins = 0; assert(!C.buyPlot(s)); assert(!C.decorate(s, 'rug', 'rug_heart')); assert.strictEqual(s.coins, 0);
 }
+{ // cooking by hand: a perfect batch gives more, a missed one is a plain batch
+  const P = D.PREP, cook = pts => { const s = C.newState(T0); C.cook(s, 'garden_salad', T0); const j = s.stations.board.jobs[0], d = j.dur; return { s, j, d, r: C.prepare(s, j, pts) }; };
+  assert.deepStrictEqual([.5, .5 + P.perfect / 2 - .001, .5 - P.good / 2 + .001, .5 + P.good / 2 + .001].map(x => C.prepPoints(x, .5)), [2, 2, 1, 0]);
+  for (const [pts, r, n, k] of [[0, 'plain', 2, 1], [2, 'plain', 2, 1], [3, 'good', 2, P.faster], [5, 'perfect', 3, P.faster], [6, 'perfect', 3, P.faster]]) {
+    const c = cook(pts); assert.strictEqual(c.r, r); assert.strictEqual(c.j.dur, c.d * k); assert.strictEqual(C.pending(c.s, 'garden_salad'), n);
+    assert.strictEqual(C.prepare(c.s, c.j, 6), '', 'only once'); const l = C.load(JSON.parse(JSON.stringify(c.s)), T0);
+    C.collect(l, 'board', T0 + 7000, []); assert.strictEqual(l.stock.garden_salad, n, 'survives a reload');
+  }
+  const s = C.newState(T0); C.cook(s, 'garden_salad', T0); const j = s.stations.board.jobs[0]; C.collect(s, 'board', T0 + 7000, []); C.prepare(s, j, 6); assert.strictEqual(s.stock.garden_salad, 3, 'a helper collected it first');
+  for (const at in D.STATIONS) assert.strictEqual(P.steps[at].length, 3); assert.strictEqual(C.load({ v: 1, settings: { hand: false } }, T0).settings.hand, false);
+}
 { // broken saves never crash and never give locked things
   for (const raw of [null, 5, 'x', [], {}, { coins: -5, level: 'a', plots: 3, stations: [], decor: { rug: 'rug_heart' } }, { coins: NaN, tables: [null, 1], art: { a: 1 }, stations: { pot: { lv: 99, jobs: [{ dish: 'nope' }, { dish: 'garden_salad' }] } } }]) {
     const s = C.load(raw, T0); C.tick(s, T0 + 1000); assert(s.coins >= 0 && s.decor.rug === C.newState(T0).decor.rug && s.stations.pot.jobs.length === 0 && s.stations.pot.lv <= 5);

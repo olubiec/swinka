@@ -18,7 +18,7 @@
     dark: {}, // lamps that are switched off, by decoration group
     records: { s1_poranek: 1 }, music: { rec: 's1_poranek', player: 'player_turntable', vol: .5, shuffle: false, repeat: false }, told: {},
     art: {}, framed: null, mini: { day: '', n: 0, best: {} }, seed: 'carrot',
-    settings: { music: true, sound: true }
+    settings: { music: true, sound: true, hand: true }
   });
 
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -41,7 +41,7 @@
     for (const k of keys(s.stations)) {
       const r = isObj(raw.stations) && raw.stations[k]; if (!isObj(r)) continue;
       const st = s.stations[k]; st.lv = Math.max(1, Math.floor(num(r.lv, 1, 5)));
-      if (Array.isArray(r.jobs)) st.jobs = r.jobs.filter(j => isObj(j) && D.DISHES[j.dish] && D.DISHES[j.dish].at === k).slice(0, C.slots(s, k)).map(j => ({ dish: j.dish, start: Math.min(num(j.start, now, 1e14), now), dur: num(j.dur, 5, 600) }));
+      if (Array.isArray(r.jobs)) st.jobs = r.jobs.filter(j => isObj(j) && D.DISHES[j.dish] && D.DISHES[j.dish].at === k).slice(0, C.slots(s, k)).map(j => ({ dish: j.dish, start: Math.min(num(j.start, now, 1e14), now), dur: num(j.dur, 5, 600), extra: j.extra ? D.PREP.extra : 0 }));
     }
     s.tables.forEach((t, i) => { if (raw.tables && raw.tables[i] && raw.tables[i].open) t.open = true; });
     s.recipes = counts(raw.recipes, D.DISHES, D.RECIPE.cost.length); s.feasts = Math.floor(num(raw.feasts, 0, 200));
@@ -65,7 +65,7 @@
     if (isObj(raw.music)) { const m = raw.music; s.music.vol = num(m.vol, .5, 1); s.music.shuffle = !!m.shuffle; s.music.repeat = !!m.repeat; if (s.records[m.rec]) s.music.rec = m.rec; if (C.players(s).includes(m.player)) s.music.player = m.player; }
     // guests who were eating when the game was closed left their coins on the table
     if (Array.isArray(raw.tables)) for (const t of raw.tables) if (isObj(t) && t.phase === 'eat' && D.DISHES[t.dish] && D.GUESTS[t.guest]) { s.coins += C.pay(s, t); s.friends[t.guest] = (s.friends[t.guest] || 0) + 1; }
-    if (isObj(raw.settings)) { s.settings.music = raw.settings.music !== false; s.settings.sound = raw.settings.sound !== false; }
+    if (isObj(raw.settings)) { s.settings.music = raw.settings.music !== false; s.settings.sound = raw.settings.sound !== false; s.settings.hand = raw.settings.hand !== false; }
     return s;
   };
 
@@ -107,7 +107,8 @@
   };
 
   // ---- kitchen ----
-  C.pending = (s, dish) => s.stations[D.DISHES[dish].at].jobs.filter(j => j.dish === dish).length * D.PORTIONS;
+  C.pending = (s, dish) => s.stations[D.DISHES[dish].at].jobs.reduce((n, j) => n + (j.dish === dish ? C.portions(j) : 0), 0);
+  C.portions = j => D.PORTIONS + (j.extra || 0);
   C.whyNot = (s, dish) => {
     const d = D.DISHES[dish];
     if (!d || d.level > s.level) return 'locked';
@@ -124,6 +125,16 @@
     st.jobs.push({ dish, start: now, dur: d.time / D.STATION_SPEED[st.lv - 1] });
     return true;
   };
+  // cooking by hand: points for one stop of the marker, then the whole batch
+  C.prepSpeed = (dish, step) => D.PREP.speed + D.PREP.step * step + D.PREP.level * D.DISHES[dish].level;
+  C.prepPoints = (x, mid) => { const d = Math.abs(x - mid) * 2; return d <= D.PREP.perfect ? 2 : d <= D.PREP.good ? 1 : 0; };
+  C.prepare = (s, job, points) => {
+    if (job.hand) return ''; job.hand = true;
+    const best = points >= D.PREP.best; if (points < D.PREP.fine) return 'plain';
+    if (s.stations[D.DISHES[job.dish].at].jobs.includes(job)) { job.dur *= D.PREP.faster; if (best) job.extra = D.PREP.extra; }
+    else if (best) s.stock[job.dish] = Math.min(D.STOCK_CAP, (s.stock[job.dish] || 0) + D.PREP.extra); // a helper took it off the stove already
+    if (best) stat(s, 'perfect'); return best ? 'perfect' : 'good';
+  };
   C.jobProgress = (j, now) => Math.min(1, Math.max(0, (now - j.start) / 1000 / j.dur));
   C.stir = (s, at) => { const j = s.stations[at].jobs.find(x => C.jobProgress(x, s.t) < 1); if (j) j.start -= 600; return !!j; };
   C.collect = (s, at, now, ev) => {
@@ -131,7 +142,7 @@
     if (!done.length) return [];
     st.jobs = st.jobs.filter(j => !done.includes(j));
     for (const j of done) {
-      s.stock[j.dish] = Math.min(D.STOCK_CAP, (s.stock[j.dish] || 0) + D.PORTIONS);
+      s.stock[j.dish] = Math.min(D.STOCK_CAP, (s.stock[j.dish] || 0) + C.portions(j));
       stat(s, 'cooked'); stat(s, 'dish_' + j.dish); stat(s, 'at_' + at); C.addXp(s, 1 + Math.floor(D.DISHES[j.dish].price / 14), ev);
     }
     return done.map(j => j.dish);

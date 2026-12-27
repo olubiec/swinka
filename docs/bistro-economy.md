@@ -18,6 +18,8 @@ All numbers are in `web/bistro/data.js` and `furniture.js`. After a change run `
 | Recipe stars: cook a dish often, then pay; +8% to its price each | `RECIPE` | about 1.7 million |
 | Feasts for the town: +1 charm for good, each costs 20% more | `FEAST` | no end |
 
+Cooking by hand (`PREP`) is on the other side: a perfect batch gives 3 portions instead of 2, a good one is ready 25% sooner, a miss costs nothing. The simulation plays every batch perfect, so its numbers are the upper limit.
+
 ## Limits
 
 - Party orders pay 2.5 times the menu; the next one comes 5 minutes after a delivery, or 1 minute after sending one away (`ORDER`).

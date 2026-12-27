@@ -33,7 +33,14 @@ setTimeout(() => { console.error('timeout'); process.exit(1); }, 170000).unref()
   await touch('touchStart', [{ x: 60, y: 76 }]); await wait(120); await touch('touchEnd', []); await wait(200); assert.equal(await ev(() => GAME.s.goal), 1, 'goal reward collected');
   // kitchen: cook and collect
   await ev(() => { for (const v in DATA.CROPS) GAME.s.veg[v] = 9; });
-  await p.tap('[data-p=kitchen]'); await tapAt('kitchen', 'board'); await p.waitForSelector('[data-act^=cook]'); await shot('station-start'); await p.tap('[data-act^=cook]:not([disabled])');
+  await p.tap('[data-p=kitchen]'); await tapAt('kitchen', 'board'); await p.waitForSelector('[data-act^=cook]'); await shot('station-start'); assert.equal(await ev(() => GAME.s.settings.hand), true, 'the tap that opens the sheet presses nothing in it'); await p.tap('[data-act^=cook]:not([disabled])');
+  // three steps: each time the marker is stopped on the gold
+  for (let n = 0; n < 3; n++) {
+    await p.waitForSelector('.stop:not([disabled])'); if (n === 1) await shot('prep');
+    await ev(() => new Promise(ok => { const see = () => { const m = document.querySelector('.gauge em').getBoundingClientRect(), g = document.querySelector('.gauge .top').getBoundingClientRect(), x = m.left + m.width / 2; if (x > g.left + 4 && x < g.right - 4) { document.querySelector('.stop').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); ok(); } else requestAnimationFrame(see); }; see(); }));
+    await p.waitForFunction(k => document.querySelectorAll('.steps .p2').length === k, n + 1);
+  }
+  await p.waitForFunction(() => /Perfect batch/.test(document.querySelector('#sheet').textContent)); await shot('prep-end'); assert.equal(await ev(() => GAME.s.stations.board.jobs[0].extra), 1, 'one more portion');
   await wait(200); await closeSheet();
   await ev(() => { GAME.s.stations.board.jobs.forEach(j => { j.start = 1; }); }); await wait(200); await tapAt('kitchen', 'board');
   assert(await ev(() => Object.values(GAME.s.stock).reduce((a, c) => a + c, 0)) >= 2, 'dish collected'); await closeSheet();

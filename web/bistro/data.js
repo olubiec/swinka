@@ -20,6 +20,12 @@
     oven: { name: 'Brick oven', verb: 'Bake', level: 3 }
   };
   D.PORTIONS = 2;
+  // Cooking by hand: three steps, stop the marker on the green (good, 1 point) or on the gold (perfect, 2 points).
+  // Widths are parts of the bar, speed is bars per second. A batch that was not prepared is a plain batch, never a worse one.
+  D.PREP = {
+    steps: { board: ['Wash', 'Chop', 'Toss'], pot: ['Chop', 'Stir', 'Season'], oven: ['Knead', 'Shape', 'Glaze'] },
+    good: .32, perfect: .11, speed: .7, step: .12, level: .02, fine: 3, best: 5, faster: .75, extra: 1
+  };
   // need = vegetables for one batch of two portions; price is per portion
   D.DISHES = {
     garden_salad: { name: 'Garden salad', at: 'board', need: { romaine_lettuce: 1, carrot: 1 }, time: 6, price: 9, level: 1 },
