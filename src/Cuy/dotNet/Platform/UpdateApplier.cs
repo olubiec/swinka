@@ -25,6 +25,7 @@ namespace Cuy.Platform
 
             using (var client = new HttpClient())
             {
+                client.Timeout = TimeSpan.FromMinutes(15);
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("Cuy-Pet");
 
                 using (var response = await client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))

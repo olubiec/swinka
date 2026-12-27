@@ -67,6 +67,13 @@ namespace Cuy.Features
                             version = _updateVersion,
                             notes = _updateNotes
                         });
+#if !DEBUG
+                        if (!string.IsNullOrEmpty(_updateDownloadUrl) && !_updateDownloading)
+                        {
+                            BrainController.Log($"[Settings] Auto-updating to {_updateVersion}...");
+                            StartAutoOrManualUpdate();
+                        }
+#endif
                     }
                     return;
                 }
@@ -84,6 +91,74 @@ namespace Cuy.Features
             {
                 HomeWindow.NotifyStateChanged();
             }
+        }
+
+        private static void StartAutoOrManualUpdate()
+        {
+            if (_updateDownloading) return;
+            _updateDownloading = true;
+            _updateProgress = 0;
+            _updateStatus = "downloading";
+            HomeWindow.NotifyStateChanged();
+
+            Task.Run(async () =>
+            {
+                try
+                {
+                    if (string.IsNullOrEmpty(_updateDownloadUrl))
+                    {
+                        var info = await Cuy.Core.Platform.UpdateChecker
+                            .CheckForUpdateAsync(CurrentVersion, "olubiec/swinka")
+                            .ConfigureAwait(false);
+                        if (info != null && !string.IsNullOrEmpty(info.DownloadUrl))
+                        {
+                            _updateDownloadUrl = info.DownloadUrl;
+                        }
+                    }
+
+                    if (string.IsNullOrEmpty(_updateDownloadUrl))
+                    {
+                        _updateDownloading = false;
+                        _updateStatus = "available";
+                        HomeWindow.NotifyStateChanged();
+                        HomeWindow.PostToPage(new { type = "toast", text = "No update package found in release." });
+                        return;
+                    }
+
+                    var progress = new Progress<int>(pct =>
+                    {
+                        if (pct != _updateProgress)
+                        {
+                            _updateProgress = pct;
+                            HomeWindow.NotifyStateChanged();
+                        }
+                    });
+
+                    string zipPath = await Cuy.Platform.UpdateApplier
+                        .DownloadUpdateAsync(_updateDownloadUrl, progress)
+                        .ConfigureAwait(false);
+
+                    _updateStatus = "applying";
+                    HomeWindow.NotifyStateChanged();
+
+                    bool started = Cuy.Platform.UpdateApplier.ApplyAndRestart(zipPath, AppDomain.CurrentDomain.BaseDirectory);
+                    if (!started)
+                    {
+                        _updateDownloading = false;
+                        _updateStatus = "available";
+                        HomeWindow.NotifyStateChanged();
+                        HomeWindow.PostToPage(new { type = "toast", text = "Could not launch updater script." });
+                    }
+                }
+                catch (Exception ex)
+                {
+                    BrainController.Log("[Settings] Apply update error: " + ex.Message);
+                    _updateDownloading = false;
+                    _updateStatus = "available";
+                    HomeWindow.NotifyStateChanged();
+                    HomeWindow.PostToPage(new { type = "toast", text = "Update failed: " + ex.Message });
+                }
+            });
         }
 
         private static string CurrentVersion =>
@@ -262,71 +337,7 @@ namespace Cuy.Features
             }
             if (type == "apply_update" || type == "settings_apply_update")
             {
-                if (_updateDownloading) return true;
-                _updateDownloading = true;
-                _updateProgress = 0;
-                _updateStatus = "downloading";
-                HomeWindow.NotifyStateChanged();
-
-                Task.Run(async () =>
-                {
-                    try
-                    {
-                        if (string.IsNullOrEmpty(_updateDownloadUrl))
-                        {
-                            var info = await Cuy.Core.Platform.UpdateChecker
-                                .CheckForUpdateAsync(CurrentVersion, "olubiec/swinka")
-                                .ConfigureAwait(false);
-                            if (info != null && !string.IsNullOrEmpty(info.DownloadUrl))
-                            {
-                                _updateDownloadUrl = info.DownloadUrl;
-                            }
-                        }
-
-                        if (string.IsNullOrEmpty(_updateDownloadUrl))
-                        {
-                            _updateDownloading = false;
-                            _updateStatus = "available";
-                            HomeWindow.NotifyStateChanged();
-                            HomeWindow.PostToPage(new { type = "toast", text = "No update package found in release." });
-                            return;
-                        }
-
-                        var progress = new Progress<int>(pct =>
-                        {
-                            if (pct != _updateProgress)
-                            {
-                                _updateProgress = pct;
-                                HomeWindow.NotifyStateChanged();
-                            }
-                        });
-
-                        string zipPath = await Cuy.Platform.UpdateApplier
-                            .DownloadUpdateAsync(_updateDownloadUrl, progress)
-                            .ConfigureAwait(false);
-
-                        _updateStatus = "applying";
-                        HomeWindow.NotifyStateChanged();
-
-                        bool started = Cuy.Platform.UpdateApplier.ApplyAndRestart(zipPath, AppDomain.CurrentDomain.BaseDirectory);
-                        if (!started)
-                        {
-                            _updateDownloading = false;
-                            _updateStatus = "available";
-                            HomeWindow.NotifyStateChanged();
-                            HomeWindow.PostToPage(new { type = "toast", text = "Could not launch updater script." });
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        BrainController.Log("[Settings] Apply update error: " + ex.Message);
-                        _updateDownloading = false;
-                        _updateStatus = "available";
-                        HomeWindow.NotifyStateChanged();
-                        HomeWindow.PostToPage(new { type = "toast", text = "Update failed: " + ex.Message });
-                    }
-                });
-
+                StartAutoOrManualUpdate();
                 return true;
             }
 
