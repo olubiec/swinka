@@ -4,6 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Cuy.Core;
@@ -11,13 +12,12 @@ using Cuy.Core;
 namespace Cuy
 {
     /// <summary>
-    /// Retro pixel art status bubble of the guinea pig:
-    /// - No Windows title bar or border, transparent background, frame and colours of the bistro
-    /// - Pixelify Sans font from assets/fonts, nearest neighbour scaling
-    /// - A bubble "tail" pointing at the pig
-    /// - The pig's name, 6 need icons with 0-100 bars (green >60, yellow 30-60, red <30)
-    /// - Small icon buttons: Feed (hay), Pet (purr_pet, +mood), Call, Home
-    /// - Size about 168x122 px (matching 160x110 px at x2 scale)
+    /// Retro pixel art status bubble of the guinea pig styled after the bistro UI:
+    /// - Wood header bar (--w1/#6f4328, --w2 highlight, --w0 border) with pig name, health pill, close button
+    /// - Linen panel (--l2/#efdcb8) and cream needs card (--l3/#fbf0d9) with 6 need bars + percentages
+    /// - Row 1: 4 primary icon+label buttons (Feed, Pet, Call, Bistro)
+    /// - Row 2: 3 utility buttons (Clean with poop count, Trick, Sound toggle)
+    /// - Optional Row 3: Update banner when a newer release is available
     /// - Follows the pig, hides after 4 s without the cursor or after a click elsewhere
     /// - Does not cover the pig, does not steal focus, not in Alt+Tab or on the taskbar
     /// </summary>
@@ -33,34 +33,71 @@ namespace Cuy
         private const int WS_EX_TOOLWINDOW = 0x00000080;
         private const int WS_EX_TOPMOST = 0x00000008;
 
-        // Palette
+        // Bistro palette (matching web/bistro/style.css)
         private static readonly Color ColTransparentKey = Color.FromArgb(255, 0, 255); // Magenta
-        private static readonly Color ColBubbleBg = Color.FromArgb(251, 240, 217);     // --ui-linen-3 (#fbf0d9)
-        private static readonly Color ColSeparator = Color.FromArgb(183, 157, 120);    // --ui-linen-0 (#b79d78)
-        private static readonly Color ColContourDark = Color.FromArgb(71, 40, 28);     // --ui-wood-0 (#47281c)
-        private static readonly Color ColGrooveBg = Color.FromArgb(36, 24, 36);        // --ui-plum-0 (#241824)
-        private static readonly Color ColLeaf = Color.FromArgb(151, 165, 105);         // --ui-moss-3 (#97a569)
-        private static readonly Color ColGold = Color.FromArgb(209, 165, 72);          // --ui-hay-1 (#d1a548)
-        private static readonly Color ColRed = Color.FromArgb(184, 96, 74);            // --ui-brick-2 (#b8604a)
-        private static readonly Color ColBtnFeed = Color.FromArgb(233, 200, 113);      // --ui-hay-2 (#e9c871)
-        private static readonly Color ColBtnPet = Color.FromArgb(242, 181, 160);       // --ui-rose-0 (#f2b5a0)
-        private static readonly Color ColBtnCall = Color.FromArgb(185, 201, 196);      // --ui-dusk-4 (#b9c9c4)
-        private static readonly Color ColBtnHome = Color.FromArgb(239, 220, 184);      // --ui-linen-2 (#efdcb8)
-        private static readonly Color ColBtnDisabled = Color.FromArgb(217, 192, 150);  // --ui-linen-1 (#d9c096)
-        private static readonly Color ColBtnHover = Color.FromArgb(246, 226, 160);     // --ui-hay-3 (#f6e2a0)
-        private static readonly Color ColBtnActive = Color.FromArgb(197, 138, 82);     // --ui-wood-3 (#c58a52)
-        private static readonly Color ColWhite = Color.FromArgb(251, 240, 217);        // --ui-linen-3 (#fbf0d9)
+        private static readonly Color ColWood0 = Color.FromArgb(71, 40, 28);           // --w0 (#47281c)
+        private static readonly Color ColWood1 = Color.FromArgb(111, 67, 40);          // --w1 (#6f4328)
+        private static readonly Color ColWood2 = Color.FromArgb(155, 98, 56);          // --w2 (#9b6238)
+        private static readonly Color ColLinen0 = Color.FromArgb(183, 157, 120);       // --l0 (#b79d78)
+        private static readonly Color ColLinen1 = Color.FromArgb(217, 192, 150);       // --l1 (#d9c096)
+        private static readonly Color ColLinen2 = Color.FromArgb(239, 220, 184);       // --l2 (#efdcb8)
+        private static readonly Color ColLinen3 = Color.FromArgb(251, 240, 217);       // --l3 (#fbf0d9)
+        private static readonly Color ColGroove = Color.FromArgb(36, 24, 36);          // --plum (#241824)
+
+        private static readonly Color ColMoss0 = Color.FromArgb(71, 95, 63);           // --moss0 (#475f3f)
+        private static readonly Color ColMoss1 = Color.FromArgb(108, 128, 80);         // --moss (#6c8050)
+        private static readonly Color ColMoss2 = Color.FromArgb(151, 165, 105);        // --moss2 (#97a569)
+        private static readonly Color ColMossSoft = Color.FromArgb(227, 234, 180);     // #e3eab4
+        private static readonly Color ColMossHigh = Color.FromArgb(195, 201, 138);     // #c3c98a
+
+        private static readonly Color ColHay = Color.FromArgb(233, 200, 113);          // --hay (#e9c871)
+        private static readonly Color ColHayShadow = Color.FromArgb(209, 165, 72);     // #d1a548
+        private static readonly Color ColHayHigh = Color.FromArgb(246, 226, 160);      // #f6e2a0
+        private static readonly Color ColHayDark = Color.FromArgb(169, 122, 47);       // --hay0 (#a97a2f)
+
+        private static readonly Color ColBrick = Color.FromArgb(184, 96, 74);          // --brick (#b8604a)
+        private static readonly Color ColBrickHigh = Color.FromArgb(217, 135, 107);    // #d9876b
+        private static readonly Color ColBrickDark = Color.FromArgb(138, 63, 47);      // #8a3f2f
+
+        private static readonly Color ColRose = Color.FromArgb(242, 181, 160);         // #f2b5a0
+        private static readonly Color ColRoseShadow = Color.FromArgb(201, 137, 116);   // #c98974
+        private static readonly Color ColRoseHigh = Color.FromArgb(249, 212, 198);     // #f9d4c6
+
+        private static readonly Color ColDusk = Color.FromArgb(185, 201, 196);         // #b9c9c4
+        private static readonly Color ColDuskShadow = Color.FromArgb(142, 163, 157);   // #8ea39d
+        private static readonly Color ColDuskHigh = Color.FromArgb(216, 228, 224);     // #d8e4e0
+
+        private static readonly Color ColMutedText = Color.FromArgb(124, 92, 67);      // #7c5c43
+
+        private const int BubbleWidth = 232;
+        private const int HeaderHeight = 28;
+        private const int BaseBoxHeight = 186;
+        private const int UpdateExtraHeight = 28;
+        private const int TailHeight = 10;
+
+        // Button IDs
+        private const int BtnClose = 10;
+        private const int BtnFeed = 0;
+        private const int BtnPet = 1;
+        private const int BtnCall = 2;
+        private const int BtnHome = 3;
+        private const int BtnClean = 4;
+        private const int BtnTrick = 5;
+        private const int BtnSound = 6;
+        private const int BtnUpdate = 7;
 
         private readonly FormPet _petForm;
         private readonly Timer _updateTimer;
         private readonly ToolTip _toolTip;
+        private readonly Random _rng = new Random();
 
         // Message mode (short status alerts above pig)
         private bool _isMessageMode = false;
         private string _currentMessageText = null;
         private bool _needsBubbleWasOpen = false;
         private readonly Timer _messageTimer;
-        private readonly System.Collections.Generic.Queue<Tuple<string, int>> _messageQueue = new System.Collections.Generic.Queue<Tuple<string, int>>();
+        private readonly System.Collections.Generic.Queue<Tuple<string, int>> _messageQueue =
+            new System.Collections.Generic.Queue<Tuple<string, int>>();
 
         // Time without the cursor (to auto-hide after 4 s)
         private TimeSpan _timeWithoutCursor = TimeSpan.Zero;
@@ -70,23 +107,37 @@ namespace Cuy
         private static PrivateFontCollection _fontCollection;
         private static FontFamily _pixelFamily;
         private Font _fontName;
+        private Font _fontLabel;
         private Font _fontPercent;
+        private Font _fontSmall;
 
-        // Button layout: 4 buttons of 35 px (bubble width 168 px, 8 px margins)
-        private readonly Rectangle _rcBtnFeed = new Rectangle(8, 86, 35, 24);
-        private readonly Rectangle _rcBtnPet = new Rectangle(47, 86, 35, 24);
-        private readonly Rectangle _rcBtnCall = new Rectangle(86, 86, 35, 24);
-        private readonly Rectangle _rcBtnHome = new Rectangle(125, 86, 35, 24);
+        // Layout rectangles (232 px wide)
+        private readonly Rectangle _rcNeedsCard = new Rectangle(8, 34, 216, 64);
+        private readonly Rectangle _rcBtnClose = new Rectangle(207, 5, 18, 18);
 
-        private int _hoveredButton = -1; // 0=Feed, 1=Pet, 2=Call, 3=Home, -1=None
+        // Row 1: 4 primary buttons (51x36, 4 px gap -> 8..224)
+        private readonly Rectangle _rcBtnFeed = new Rectangle(8, 104, 51, 36);
+        private readonly Rectangle _rcBtnPet = new Rectangle(63, 104, 51, 36);
+        private readonly Rectangle _rcBtnCall = new Rectangle(118, 104, 51, 36);
+        private readonly Rectangle _rcBtnHome = new Rectangle(173, 104, 51, 36);
+
+        // Row 2: 3 utility buttons (69x28, 4.5 px gap -> 8..224)
+        private readonly Rectangle _rcBtnClean = new Rectangle(8, 146, 69, 28);
+        private readonly Rectangle _rcBtnTrick = new Rectangle(81, 146, 70, 28);
+        private readonly Rectangle _rcBtnSound = new Rectangle(155, 146, 69, 28);
+
+        // Optional Row 3: Update banner (only when IsUpdateAvailable)
+        private readonly Rectangle _rcBtnUpdate = new Rectangle(8, 180, 216, 24);
+
+        private int _hoveredButton = -1;
         private int _pressedButton = -1;
         private string _lastHoveredTip = null;
+        private int _boxHeight = BaseBoxHeight;
 
         public StatusBubble(FormPet petForm)
         {
             _petForm = petForm ?? throw new ArgumentNullException(nameof(petForm));
 
-            // Borderless, transparent window setup
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
@@ -94,7 +145,7 @@ namespace Cuy
             DoubleBuffered = true;
             BackColor = ColTransparentKey;
             TransparencyKey = ColTransparentKey;
-            Size = new Size(168, 122); // Box: 168x114 px + 8 px tail
+            Size = new Size(BubbleWidth, BaseBoxHeight + TailHeight);
 
             InitFonts();
 
@@ -111,10 +162,11 @@ namespace Cuy
 
             _updateTimer = new Timer
             {
-                Interval = 30 // ~33 FPS for following and redrawing
+                Interval = 30
             };
             _updateTimer.Tick += OnUpdateTimerTick;
 
+            SyncHeight();
             UpdatePosition();
         }
 
@@ -132,21 +184,27 @@ namespace Cuy
             }
         }
 
+        private static bool HasUpdate => Cuy.Features.SettingsFeature.IsUpdateAvailable;
+
+        private void SyncHeight()
+        {
+            int desiredBox = (!_isMessageMode && HasUpdate) ? (BaseBoxHeight + UpdateExtraHeight) : BaseBoxHeight;
+            int desiredTotal = desiredBox + TailHeight;
+            if (_boxHeight != desiredBox || this.Height != desiredTotal || this.Width != BubbleWidth)
+            {
+                _boxHeight = desiredBox;
+                this.Size = new Size(BubbleWidth, desiredTotal);
+            }
+        }
+
         private static void EnsurePixelFontLoaded()
         {
             if (_pixelFamily != null) return;
             try
             {
                 _fontCollection = new PrivateFontCollection();
-                string[] relativeFolders = new string[]
-                {
-                    Path.Combine("assets", "fonts")
-                };
-                string[] fontFiles = new string[]
-                {
-                    "PixelifySans-Regular.ttf",
-                    "PixelifySans-Bold.ttf"
-                };
+                string[] relativeFolders = { Path.Combine("assets", "fonts") };
+                string[] fontFiles = { "PixelifySans-Regular.ttf", "PixelifySans-Bold.ttf" };
 
                 var roots = new System.Collections.Generic.List<string>();
                 string dir = AppDomain.CurrentDomain.BaseDirectory;
@@ -219,8 +277,29 @@ namespace Cuy
         private void InitFonts()
         {
             EnsurePixelFontLoaded();
-            _fontName = CreatePixelFont(11f, FontStyle.Bold);
-            _fontPercent = CreatePixelFont(9f, FontStyle.Bold);
+            _fontName = CreatePixelFont(13f, FontStyle.Bold);
+            _fontLabel = CreatePixelFont(10f, FontStyle.Bold);
+            _fontPercent = CreatePixelFont(10f, FontStyle.Bold);
+            _fontSmall = CreatePixelFont(9f, FontStyle.Bold);
+        }
+
+        private static int GetPoopCount()
+        {
+            var pet = BrainController.Instance?.Pet;
+            if (pet == null) return 0;
+            return Math.Max(pet.State.PoopCount, pet.State.Poops != null ? pet.State.Poops.Count : 0);
+        }
+
+        private static bool HasUnlockedTrick()
+        {
+            var pet = BrainController.Instance?.Pet;
+            if (pet == null) return false;
+            return pet.GetTricks().Any(t => t.Unlocked);
+        }
+
+        private static bool IsSoundEnabled()
+        {
+            return SoundManager.Instance == null || SoundManager.Instance.SoundsEnabled;
         }
 
         public void ShowMessage(string text, int durationMs = 3000)
@@ -250,11 +329,9 @@ namespace Cuy
 
             _timeWithoutCursor = TimeSpan.Zero;
             _wasMouseDownOutside = false;
+            SyncHeight();
             UpdatePosition();
-            if (!Visible)
-            {
-                Show();
-            }
+            if (!Visible) Show();
             BringToFront();
             _updateTimer.Start();
             Invalidate();
@@ -298,11 +375,9 @@ namespace Cuy
             }
             _timeWithoutCursor = TimeSpan.Zero;
             _wasMouseDownOutside = false;
+            SyncHeight();
             UpdatePosition();
-            if (!Visible)
-            {
-                Show();
-            }
+            if (!Visible) Show();
             BringToFront();
             _updateTimer.Start();
             Invalidate();
@@ -327,14 +402,8 @@ namespace Cuy
 
         public void ToggleBubble()
         {
-            if (Visible)
-            {
-                HideBubble();
-            }
-            else
-            {
-                ShowBubble();
-            }
+            if (Visible) HideBubble();
+            else ShowBubble();
         }
 
         private void OnUpdateTimerTick(object sender, EventArgs e)
@@ -351,10 +420,9 @@ namespace Cuy
                 return;
             }
 
-            // 1. Follow the pig
+            SyncHeight();
             UpdatePosition();
 
-            // 2. Detect the cursor over the bubble or the pig
             Point mousePos = Cursor.Position;
             bool overBubble = this.Bounds.Contains(mousePos);
             bool overPet = _petForm.Bounds.Contains(mousePos);
@@ -373,7 +441,6 @@ namespace Cuy
                 }
             }
 
-            // 3. Detect a click elsewhere (outside the bubble and the pig)
             bool isLDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
             bool isRDown = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
 
@@ -405,14 +472,10 @@ namespace Cuy
 
             int pigCenterX = _petForm.Left + (_petForm.Width / 2);
             int targetX = pigCenterX - (this.Width / 2);
-
-            // Y position above the pig (the tail touches the top of the pig)
             int targetY = _petForm.Top - this.Height + 4;
 
-            // Keep it on screen
             if (targetY < workingArea.Top)
             {
-                // If the pig is right under the top screen edge, place the bubble below it
                 targetY = _petForm.Bottom - 2;
             }
 
@@ -433,8 +496,8 @@ namespace Cuy
             g.SmoothingMode = SmoothingMode.None;
             g.TextRenderingHint = TextRenderingHint.SingleBitPerPixelGridFit;
 
-            // Draw the bubble background and tail
-            DrawBubbleShape(g);
+            DrawBubbleFrame(g);
+            DrawHeader(g);
 
             if (_isMessageMode)
             {
@@ -442,105 +505,94 @@ namespace Cuy
                 return;
             }
 
-            // Draw the header with the pig's name
-            DrawHeader(g);
-
-            // Draw the 6 need bars
-            DrawNeeds(g);
-
-            // Separator line
-            using (Pen p = new Pen(ColSeparator))
-            {
-                g.DrawLine(p, 8, 80, 160, 80);
-            }
-
-            // Draw the buttons
+            DrawNeedsCard(g);
             DrawButtons(g);
-        }
 
-        private void DrawMessage(Graphics g)
-        {
-            if (string.IsNullOrEmpty(_currentMessageText)) return;
-
-            Rectangle rect = new Rectangle(12, 16, 144, 80);
-            using (SolidBrush textBrush = new SolidBrush(ColContourDark))
-            using (StringFormat sf = new StringFormat
+            if (HasUpdate)
             {
-                Alignment = StringAlignment.Center,
-                LineAlignment = StringAlignment.Center,
-                FormatFlags = StringFormatFlags.LineLimit,
-                Trimming = StringTrimming.EllipsisWord
-            })
-            {
-                Font font = _fontName ?? SystemFonts.DefaultFont;
-                g.DrawString(_currentMessageText, font, textBrush, rect, sf);
+                DrawUpdateBanner(g);
             }
         }
 
-        private void DrawBubbleShape(Graphics g)
+        private void DrawBubbleFrame(Graphics g)
         {
-            int w = 168;
-            int boxH = 114;
+            int w = BubbleWidth;
+            int boxH = _boxHeight;
 
-            // Compute the position of the tail pointing at the pig
-            int pigCenterX = _petForm != null && !_petForm.IsDisposed ? _petForm.Left + (_petForm.Width / 2) : this.Left + (w / 2);
+            int pigCenterX = _petForm != null && !_petForm.IsDisposed
+                ? _petForm.Left + (_petForm.Width / 2)
+                : this.Left + (w / 2);
             int localPigCenter = pigCenterX - this.Left;
-            int tailX = Math.Max(20, Math.Min(w - 36, localPigCenter - 8));
+            int tailX = Math.Max(22, Math.Min(w - 40, localPigCenter - 9));
 
-            // Fill the bubble rectangle (retro pixel box with 2px cut corners)
-            using (SolidBrush bgBrush = new SolidBrush(ColBubbleBg))
+            // 1. Linen body (--l2)
+            using (SolidBrush bodyBrush = new SolidBrush(ColLinen2))
             {
-                // Main body of the bubble
-                g.FillRectangle(bgBrush, 2, 2, w - 4, boxH - 4);
-                g.FillRectangle(bgBrush, 1, 4, 1, boxH - 8);
-                g.FillRectangle(bgBrush, w - 2, 4, 1, boxH - 8);
-                g.FillRectangle(bgBrush, 4, 1, w - 8, 1);
-                g.FillRectangle(bgBrush, 4, boxH - 2, w - 8, 1);
+                g.FillRectangle(bodyBrush, 2, 2, w - 4, boxH - 4);
+                g.FillRectangle(bodyBrush, 1, 4, 1, boxH - 8);
+                g.FillRectangle(bodyBrush, w - 2, 4, 1, boxH - 8);
+                g.FillRectangle(bodyBrush, 4, 1, w - 8, 1);
+                g.FillRectangle(bodyBrush, 4, boxH - 2, w - 8, 1);
 
-                // Fill the tail triangle (pointing down)
-                Point[] tailPoints = new Point[]
+                Point[] tailPoints =
                 {
                     new Point(tailX, boxH - 2),
-                    new Point(tailX + 16, boxH - 2),
-                    new Point(tailX + 8, boxH + 7)
+                    new Point(tailX + 18, boxH - 2),
+                    new Point(tailX + 9, boxH + TailHeight - 1)
                 };
-                g.FillPolygon(bgBrush, tailPoints);
+                g.FillPolygon(bodyBrush, tailPoints);
             }
 
-            // Pixel art outline (#2b1712, 2px thick)
-            using (Pen borderPen = new Pen(ColContourDark, 1f))
+            // 2. Wood header bar (--w1 with --w2 top bevel)
+            using (SolidBrush headerBrush = new SolidBrush(ColWood1))
             {
-                // Top edge
+                g.FillRectangle(headerBrush, 2, 2, w - 4, HeaderHeight - 2);
+            }
+            using (SolidBrush bevelBrush = new SolidBrush(ColWood2))
+            {
+                g.FillRectangle(bevelBrush, 3, 2, w - 6, 2);
+            }
+            using (Pen sepPen = new Pen(ColWood0, 2f))
+            {
+                g.DrawLine(sepPen, 2, HeaderHeight, w - 2, HeaderHeight);
+            }
+
+            // 3. Bottom inner bevel on linen body (--l1)
+            using (Pen innerLow = new Pen(ColLinen1, 2f))
+            {
+                g.DrawLine(innerLow, 2, boxH - 3, tailX, boxH - 3);
+                g.DrawLine(innerLow, tailX + 18, boxH - 3, w - 2, boxH - 3);
+            }
+
+            // 4. Outer dark wood pixel border (2 px thick, cut corners)
+            using (Pen borderPen = new Pen(ColWood0, 1f))
+            {
                 g.DrawLine(borderPen, 3, 0, w - 4, 0);
                 g.DrawLine(borderPen, 2, 1, w - 3, 1);
 
-                // Left edge
                 g.DrawLine(borderPen, 0, 3, 0, boxH - 4);
                 g.DrawLine(borderPen, 1, 2, 1, boxH - 3);
 
-                // Right edge
                 g.DrawLine(borderPen, w - 1, 3, w - 1, boxH - 4);
                 g.DrawLine(borderPen, w - 2, 2, w - 2, boxH - 3);
 
-                // Bottom edge with a gap for the tail
                 g.DrawLine(borderPen, 3, boxH - 1, tailX, boxH - 1);
                 g.DrawLine(borderPen, 2, boxH - 2, tailX, boxH - 2);
 
-                g.DrawLine(borderPen, tailX + 16, boxH - 1, w - 4, boxH - 1);
-                g.DrawLine(borderPen, tailX + 16, boxH - 2, w - 3, boxH - 2);
+                g.DrawLine(borderPen, tailX + 18, boxH - 1, w - 4, boxH - 1);
+                g.DrawLine(borderPen, tailX + 18, boxH - 2, w - 3, boxH - 2);
 
-                // Cut 2x2 corners
                 g.DrawLine(borderPen, 1, 2, 2, 1);
                 g.DrawLine(borderPen, w - 2, 1, w - 3, 2);
                 g.DrawLine(borderPen, 1, boxH - 3, 2, boxH - 2);
                 g.DrawLine(borderPen, w - 2, boxH - 3, w - 3, boxH - 2);
 
                 // Tail edges
-                g.DrawLine(borderPen, tailX, boxH - 1, tailX + 8, boxH + 7);
-                g.DrawLine(borderPen, tailX + 1, boxH - 1, tailX + 8, boxH + 6);
+                g.DrawLine(borderPen, tailX, boxH - 1, tailX + 9, boxH + TailHeight - 1);
+                g.DrawLine(borderPen, tailX + 1, boxH - 1, tailX + 9, boxH + TailHeight - 2);
 
-                g.DrawLine(borderPen, tailX + 16, boxH - 1, tailX + 8, boxH + 7);
-                g.DrawLine(borderPen, tailX + 15, boxH - 1, tailX + 8, boxH + 6);
+                g.DrawLine(borderPen, tailX + 18, boxH - 1, tailX + 9, boxH + TailHeight - 1);
+                g.DrawLine(borderPen, tailX + 17, boxH - 1, tailX + 9, boxH + TailHeight - 2);
             }
         }
 
@@ -551,45 +603,99 @@ namespace Cuy
                 ? _petForm.Profile.Name
                 : (pet?.State?.Name ?? "Cuy");
 
-            // Pig head icon in the corner (new app icon)
+            // Pig head icon
             Bitmap iconHead = PetIcons.GetAppIconBitmap();
             if (iconHead != null)
             {
-                g.DrawImage(iconHead, new Rectangle(8, 6, 16, 16), new Rectangle(0, 0, 16, 16), GraphicsUnit.Pixel);
+                g.DrawImage(iconHead, new Rectangle(7, 6, 16, 16), new Rectangle(0, 0, 16, 16), GraphicsUnit.Pixel);
             }
 
-            // The pig's name
-            using (SolidBrush textBrush = new SolidBrush(ColContourDark))
+            // Pig name in cream (--l3) with dark wood shadow
+            using (SolidBrush shadowBrush = new SolidBrush(ColWood0))
+            using (SolidBrush textBrush = new SolidBrush(ColLinen3))
             {
+                g.DrawString(petName, _fontName, shadowBrush, new PointF(28, 8));
                 g.DrawString(petName, _fontName, textBrush, new PointF(27, 7));
+            }
 
-                // Draw Health Percentage
+            if (!_isMessageMode)
+            {
+                // Health pill next to close button
                 var needs = BrainController.Instance?.Needs;
-                if (pet != null && needs != null)
+                double rawHealth = needs != null ? needs.Health : 100.0;
+                double healthDisplay = pet != null ? Math.Max(5.0, rawHealth - pet.HealthPenalty) : rawHealth;
+                string healthStr = $"{healthDisplay:0}%";
+                Color dotColor = healthDisplay > 60.0 ? ColMoss2 : (healthDisplay >= 30.0 ? ColHay : ColBrick);
+
+                SizeF sz = g.MeasureString(healthStr, _fontSmall);
+                int pillW = (int)Math.Ceiling(sz.Width) + 15;
+                int pillX = _rcBtnClose.Left - pillW - 5;
+                int pillY = 6;
+                int pillH = 16;
+
+                using (SolidBrush pillBg = new SolidBrush(ColWood0))
                 {
-                    double rawHealth = needs.Health;
-                    double healthDisplay = Math.Max(5.0, rawHealth - pet.HealthPenalty);
-                    string healthStr = $"{healthDisplay:0}%";
+                    g.FillRectangle(pillBg, pillX + 1, pillY, pillW - 2, pillH);
+                    g.FillRectangle(pillBg, pillX, pillY + 1, pillW, pillH - 2);
+                }
+                using (SolidBrush dotBrush = new SolidBrush(dotColor))
+                {
+                    g.FillRectangle(dotBrush, pillX + 4, pillY + 5, 6, 6);
+                }
+                using (SolidBrush textBrush = new SolidBrush(ColLinen3))
+                {
+                    g.DrawString(healthStr, _fontSmall, textBrush, new PointF(pillX + 12, pillY + 3));
+                }
 
-                    // Measure text to align it to the right
-                    SizeF textSize = g.MeasureString(healthStr, _fontName);
-                    float healthX = 160 - textSize.Width; // Right align at width - padding
-                    g.DrawString(healthStr, _fontName, textBrush, new PointF(healthX, 7));
-
-                    if (pet.IsSick)
+                if (pet != null && pet.IsSick)
+                {
+                    Bitmap vetIcon = PetIcons.GetIconBitmap("vet");
+                    if (vetIcon != null)
                     {
-                        Bitmap vetIcon = PetIcons.GetIconBitmap("vet");
-                        if (vetIcon != null)
-                        {
-                            g.DrawImage(vetIcon, new Rectangle((int)healthX - 18, 6, 16, 16), new Rectangle(0, 0, 16, 16), GraphicsUnit.Pixel);
-                        }
+                        g.DrawImage(vetIcon, new Rectangle(pillX - 18, 6, 16, 16), new Rectangle(0, 0, 16, 16), GraphicsUnit.Pixel);
                     }
                 }
             }
+
+            // Close button (×)
+            bool closeHover = _hoveredButton == BtnClose;
+            bool closePress = _pressedButton == BtnClose;
+            Color closeBg = closePress ? ColBrickDark : (closeHover ? ColBrick : ColWood2);
+            DrawCardBox(g, _rcBtnClose, closeBg, closePress ? ColWood0 : ColLinen3, ColWood0, 1);
+            using (Pen xPen = new Pen(ColLinen3, 2f))
+            {
+                int cx = _rcBtnClose.X + _rcBtnClose.Width / 2;
+                int cy = _rcBtnClose.Y + _rcBtnClose.Height / 2 + (closePress ? 1 : 0);
+                g.DrawLine(xPen, cx - 3, cy - 3, cx + 3, cy + 3);
+                g.DrawLine(xPen, cx + 3, cy - 3, cx - 3, cy + 3);
+            }
         }
 
-        private void DrawNeeds(Graphics g)
+        private void DrawMessage(Graphics g)
         {
+            if (string.IsNullOrEmpty(_currentMessageText)) return;
+
+            Rectangle card = new Rectangle(10, 38, BubbleWidth - 20, _boxHeight - 50);
+            DrawCardBox(g, card, ColLinen3, ColLinen3, ColLinen1, 2);
+
+            Rectangle textRect = new Rectangle(card.X + 8, card.Y + 8, card.Width - 16, card.Height - 16);
+            using (SolidBrush textBrush = new SolidBrush(ColWood0))
+            using (StringFormat sf = new StringFormat
+            {
+                Alignment = StringAlignment.Center,
+                LineAlignment = StringAlignment.Center,
+                FormatFlags = StringFormatFlags.LineLimit,
+                Trimming = StringTrimming.EllipsisWord
+            })
+            {
+                g.DrawString(_currentMessageText, _fontName ?? SystemFonts.DefaultFont, textBrush, textRect, sf);
+            }
+        }
+
+        private void DrawNeedsCard(Graphics g)
+        {
+            DrawCardBox(g, _rcNeedsCard, ColLinen3, ColLinen3, ColLinen1, 2);
+
             var needs = BrainController.Instance?.Needs;
             double satiety = needs != null ? needs.Satiety : 85.0;
             double vitC = needs != null ? needs.VitaminC : 80.0;
@@ -598,41 +704,39 @@ namespace Cuy
             double clean = needs != null ? needs.Cleanliness : 65.0;
             double teeth = needs != null ? needs.Teeth : 88.0;
 
-            // 6 needs in a 2 column x 3 row grid
-            // Row 1: Fullness (L) | Vitamin C (R)
-            DrawNeedItem(g, 8, 25, "need_fullness", satiety);
-            DrawNeedItem(g, 88, 25, "need_vitamin_c", vitC);
+            int leftX = _rcNeedsCard.X + 6;
+            int rightX = _rcNeedsCard.X + 111;
+            int y0 = _rcNeedsCard.Y + 6;
 
-            // Row 2: Energy (L) | Mood (R)
-            DrawNeedItem(g, 8, 43, "need_energy", energy);
-            DrawNeedItem(g, 88, 43, "need_mood", mood);
+            DrawNeedItem(g, leftX, y0, "need_fullness", satiety);
+            DrawNeedItem(g, rightX, y0, "need_vitamin_c", vitC);
 
-            // Row 3: Cleanliness (L) | Teeth (R)
-            DrawNeedItem(g, 8, 61, "need_cleanliness", clean);
-            DrawNeedItem(g, 88, 61, "need_teeth", teeth);
+            DrawNeedItem(g, leftX, y0 + 18, "need_energy", energy);
+            DrawNeedItem(g, rightX, y0 + 18, "need_mood", mood);
+
+            DrawNeedItem(g, leftX, y0 + 36, "need_cleanliness", clean);
+            DrawNeedItem(g, rightX, y0 + 36, "need_teeth", teeth);
         }
 
         private void DrawNeedItem(Graphics g, int x, int y, string iconName, double value)
         {
-            // 1. Need icon (16x16 px)
             Bitmap iconBmp = PetIcons.GetIconBitmap(iconName);
             if (iconBmp != null)
             {
                 g.DrawImage(iconBmp, new Rectangle(x, y, 16, 16), new Rectangle(0, 0, 16, 16), GraphicsUnit.Pixel);
             }
 
-            // 2. Progress bar (50 px wide, 8 px high) matching Home UI .progress-groove
             int barX = x + 18;
-            int barY = y + 4;
-            int barW = 50;
-            int barH = 8;
+            int barY = y + 3;
+            int barW = 58;
+            int barH = 10;
 
-            // Bar groove (dark plum background + dark wood pixel frame)
-            using (SolidBrush grooveBrush = new SolidBrush(ColGrooveBg))
+            // Dark groove matching bistro .meter / .xp
+            using (SolidBrush grooveBrush = new SolidBrush(ColGroove))
             {
                 g.FillRectangle(grooveBrush, barX + 1, barY + 1, barW - 2, barH - 2);
             }
-            using (Pen groovePen = new Pen(ColContourDark, 1f))
+            using (Pen groovePen = new Pen(ColWood0, 1f))
             {
                 g.DrawLine(groovePen, barX + 1, barY, barX + barW - 2, barY);
                 g.DrawLine(groovePen, barX + 1, barY + barH - 1, barX + barW - 2, barY + barH - 1);
@@ -640,31 +744,29 @@ namespace Cuy
                 g.DrawLine(groovePen, barX + barW - 1, barY + 1, barX + barW - 1, barY + barH - 2);
             }
 
-            // Fill colour: green >60, yellow 30-60, red <30
-            Color fillColor;
-            Color highlightColor;
-            Color shadowColor;
-            if (value > 60.0)
+            double clamped = Math.Max(0.0, Math.Min(100.0, value));
+            Color fillColor, highlightColor, shadowColor;
+            if (clamped > 60.0)
             {
-                fillColor = ColLeaf;
-                highlightColor = Color.FromArgb(195, 201, 138); // --ui-moss-4 (#c3c98a)
-                shadowColor = Color.FromArgb(116, 132, 74);     // darker moss
+                fillColor = ColMoss2;
+                highlightColor = ColMossHigh;
+                shadowColor = ColMoss1;
             }
-            else if (value >= 30.0)
+            else if (clamped >= 30.0)
             {
-                fillColor = ColGold;
-                highlightColor = Color.FromArgb(246, 226, 160); // --ui-hay-3 (#f6e2a0)
-                shadowColor = Color.FromArgb(166, 124, 46);     // darker hay
+                fillColor = ColHay;
+                highlightColor = ColHayHigh;
+                shadowColor = ColHayShadow;
             }
             else
             {
-                fillColor = ColRed;
-                highlightColor = Color.FromArgb(217, 135, 107); // --ui-brick-3 (#d9876b)
-                shadowColor = Color.FromArgb(138, 63, 47);      // darker brick
+                fillColor = ColBrick;
+                highlightColor = ColBrickHigh;
+                shadowColor = ColBrickDark;
             }
 
             int innerW = barW - 2;
-            int fillW = (int)Math.Round((Math.Max(0.0, Math.Min(100.0, value)) / 100.0) * innerW);
+            int fillW = (int)Math.Round((clamped / 100.0) * innerW);
 
             if (fillW > 0)
             {
@@ -672,7 +774,6 @@ namespace Cuy
                 {
                     g.FillRectangle(fillBrush, barX + 1, barY + 1, fillW, barH - 2);
                 }
-                // Top pixel highlight (1px light accent) and bottom pixel shadow (1px dark accent)
                 using (Pen highPen = new Pen(highlightColor, 1f))
                 {
                     g.DrawLine(highPen, barX + 1, barY + 1, barX + fillW, barY + 1);
@@ -682,210 +783,242 @@ namespace Cuy
                     g.DrawLine(lowPen, barX + 1, barY + barH - 2, barX + fillW, barY + barH - 2);
                 }
             }
+
+            // Crisp right-aligned percentage
+            string pct = $"{clamped:0}";
+            Rectangle pctRect = new Rectangle(barX + barW + 2, y + 2, 24, 14);
+            using (SolidBrush textBrush = new SolidBrush(clamped < 30.0 ? ColBrickDark : ColWood0))
+            using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
+            {
+                g.DrawString(pct, _fontSmall, textBrush, pctRect, sf);
+            }
         }
 
         private void DrawButtons(Graphics g)
         {
-            // Button 1: Feed (icon: m_feed)
-            DrawPixelButton(g, _rcBtnFeed, "m_feed", 0, isEnabled: true, baseColor: ColBtnFeed);
+            // Row 1: Primary action buttons (icon + label)
+            DrawPrimaryButton(g, _rcBtnFeed, "m_feed", "Feed", BtnFeed, true, ColHay, ColHayHigh, ColHayShadow);
+            DrawPrimaryButton(g, _rcBtnPet, "need_mood", "Pet", BtnPet, true, ColRose, ColRoseHigh, ColRoseShadow);
+            DrawPrimaryButton(g, _rcBtnCall, "m_call", "Call", BtnCall, true, ColDusk, ColDuskHigh, ColDuskShadow);
+            DrawPrimaryButton(g, _rcBtnHome, "house", "Bistro", BtnHome, true, ColMoss2, ColMossHigh, ColMoss1);
 
-            // Button 2: Pet (icon: need_mood)
-            DrawPixelButton(g, _rcBtnPet, "need_mood", 1, isEnabled: true, baseColor: ColBtnPet);
+            // Row 2: Utility buttons
+            int poops = GetPoopCount();
+            bool hasPoop = poops > 0;
+            string cleanLabel = hasPoop ? $"Clean ({poops})" : "Clean";
+            DrawUtilityButton(g, _rcBtnClean, "m_clean", cleanLabel, BtnClean, hasPoop,
+                hasPoop ? ColMossSoft : ColLinen1, hasPoop ? ColLinen3 : ColLinen1, hasPoop ? ColMoss2 : ColLinen0);
 
-            // Button 3: Call (icon: m_call)
-            DrawPixelButton(g, _rcBtnCall, "m_call", 2, isEnabled: true, baseColor: ColBtnCall);
+            bool hasTrick = HasUnlockedTrick();
+            DrawUtilityButton(g, _rcBtnTrick, "m_tricks", "Trick", BtnTrick, hasTrick,
+                hasTrick ? ColLinen3 : ColLinen1, ColLinen3, hasTrick ? ColLinen1 : ColLinen0);
 
-            // Button 4: Home (icon: house)
-            DrawPixelButton(g, _rcBtnHome, "house", 3, isEnabled: true, baseColor: ColBtnHome);
+            bool soundOn = IsSoundEnabled();
+            DrawUtilityButton(g, _rcBtnSound, soundOn ? "sound_on" : "sound_off", soundOn ? "Sound" : "Muted", BtnSound, true,
+                soundOn ? ColLinen3 : ColLinen1, ColLinen3, ColLinen0);
         }
 
-        private void DrawPixelButton(Graphics g, Rectangle r, string iconName, int btnIndex, bool isEnabled, Color baseColor)
+        private void DrawUpdateBanner(Graphics g)
         {
-            bool isHovered = isEnabled && (_hoveredButton == btnIndex);
-            bool isPressed = isEnabled && (_pressedButton == btnIndex);
+            string ver = Cuy.Features.SettingsFeature.AvailableVersion;
+            string label = string.IsNullOrEmpty(ver) ? "Update available!" : $"Update available: v{ver}";
+            bool isHover = _hoveredButton == BtnUpdate;
+            bool isPress = _pressedButton == BtnUpdate;
+            Color bg = isPress ? ColHayShadow : (isHover ? ColHayHigh : ColHay);
+            DrawCardBox(g, _rcBtnUpdate, bg, isPress ? ColHayShadow : ColHayHigh, ColHayDark, 2);
 
-            Color bg = baseColor;
-            if (!isEnabled)
+            Bitmap iconBmp = PetIcons.GetIconBitmap("upgrade_arrow");
+            int textOffset = 0;
+            int iconY = _rcBtnUpdate.Y + (_rcBtnUpdate.Height - 16) / 2 + (isPress ? 1 : 0);
+            if (iconBmp != null)
             {
-                bg = ColBtnDisabled;
+                g.DrawImage(iconBmp, new Rectangle(_rcBtnUpdate.X + 8, iconY, 16, 16), new Rectangle(0, 0, 16, 16), GraphicsUnit.Pixel);
+                textOffset = 20;
             }
-            else if (isPressed)
+            Rectangle tr = new Rectangle(_rcBtnUpdate.X + textOffset, _rcBtnUpdate.Y + (isPress ? 1 : 0), _rcBtnUpdate.Width - textOffset - 6, _rcBtnUpdate.Height);
+            using (SolidBrush textBrush = new SolidBrush(ColWood0))
+            using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             {
-                bg = ColBtnActive;
+                g.DrawString(label, _fontLabel, textBrush, tr, sf);
             }
-            else if (isHovered)
+        }
+
+        private void DrawPrimaryButton(Graphics g, Rectangle r, string iconName, string label, int btnIndex,
+            bool isEnabled, Color bgColor, Color highColor, Color shadowColor)
+        {
+            bool isHover = isEnabled && _hoveredButton == btnIndex;
+            bool isPress = isEnabled && _pressedButton == btnIndex;
+            Color bg = !isEnabled ? ColLinen1 : (isPress ? shadowColor : (isHover ? highColor : bgColor));
+            DrawCardBox(g, r, bg, isPress ? shadowColor : highColor, shadowColor, isPress ? 1 : 3);
+
+            int yOff = isPress ? 1 : 0;
+            Bitmap iconBmp = PetIcons.GetIconBitmap(iconName);
+            if (iconBmp != null)
             {
-                bg = ColBtnHover;
+                int ix = r.X + (r.Width - 16) / 2;
+                int iy = r.Y + 4 + yOff;
+                DrawBitmap(g, iconBmp, ix, iy, isEnabled ? 1f : 0.45f);
             }
 
-            // Button background
+            Rectangle tr = new Rectangle(r.X + 1, r.Y + 20 + yOff, r.Width - 2, 13);
+            using (SolidBrush textBrush = new SolidBrush(isEnabled ? ColWood0 : ColMutedText))
+            using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            {
+                g.DrawString(label, _fontLabel, textBrush, tr, sf);
+            }
+        }
+
+        private void DrawUtilityButton(Graphics g, Rectangle r, string iconName, string label, int btnIndex,
+            bool isEnabled, Color bgColor, Color highColor, Color shadowColor)
+        {
+            bool isHover = isEnabled && _hoveredButton == btnIndex;
+            bool isPress = isEnabled && _pressedButton == btnIndex;
+            Color bg = !isEnabled ? ColLinen1 : (isPress ? shadowColor : (isHover ? highColor : bgColor));
+            DrawCardBox(g, r, bg, isPress ? shadowColor : highColor, shadowColor, isPress ? 1 : 2);
+
+            int yOff = isPress ? 1 : 0;
+            Bitmap iconBmp = PetIcons.GetIconBitmap(iconName);
+            int textX = r.X + 4;
+            if (iconBmp != null)
+            {
+                int ix = r.X + 5;
+                int iy = r.Y + (r.Height - 16) / 2 + yOff - 1;
+                DrawBitmap(g, iconBmp, ix, iy, isEnabled ? 1f : 0.45f);
+                textX = r.X + 21;
+            }
+
+            Rectangle tr = new Rectangle(textX, r.Y + yOff, r.Right - textX - 3, r.Height - 2);
+            using (SolidBrush textBrush = new SolidBrush(isEnabled ? ColWood0 : ColMutedText))
+            using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            {
+                g.DrawString(label, _fontSmall, textBrush, tr, sf);
+            }
+        }
+
+        private static void DrawCardBox(Graphics g, Rectangle r, Color bg, Color highlight, Color bevel, int bevelH)
+        {
             using (SolidBrush b = new SolidBrush(bg))
             {
                 g.FillRectangle(b, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
             }
-
-            // Pixel-art frame with 1px cut corners (matching Home UI .game-btn)
-            Color frameColor = isEnabled ? ColContourDark : Color.FromArgb(112, 101, 93);
-            using (Pen p = new Pen(frameColor, 1f))
+            if (bevelH > 0)
             {
-                g.DrawLine(p, r.X + 1, r.Y, r.Right - 2, r.Y);
-                g.DrawLine(p, r.X + 1, r.Bottom - 1, r.Right - 2, r.Bottom - 1);
-                g.DrawLine(p, r.X, r.Y + 1, r.X, r.Bottom - 2);
-                g.DrawLine(p, r.Right - 1, r.Y + 1, r.Right - 1, r.Bottom - 2);
-            }
-
-            // Inner pixel highlight / shadow
-            if (isEnabled && !isPressed)
-            {
-                using (Pen highPen = new Pen(ColWhite, 1f))
+                using (SolidBrush bev = new SolidBrush(bevel))
                 {
-                    g.DrawLine(highPen, r.X + 1, r.Y + 1, r.Right - 2, r.Y + 1);
-                    g.DrawLine(highPen, r.X + 1, r.Y + 1, r.X + 1, r.Bottom - 2);
-                }
-                using (Pen shadowPen = new Pen(ColSeparator, 1f))
-                {
-                    g.DrawLine(shadowPen, r.X + 2, r.Bottom - 2, r.Right - 2, r.Bottom - 2);
-                    g.DrawLine(shadowPen, r.Right - 2, r.Y + 2, r.Right - 2, r.Bottom - 2);
+                    g.FillRectangle(bev, r.X + 1, r.Bottom - 1 - bevelH, r.Width - 2, bevelH);
                 }
             }
-            else if (isEnabled && isPressed)
+            using (Pen hp = new Pen(highlight, 1f))
             {
-                using (Pen insetPen = new Pen(ColSeparator, 1f))
-                {
-                    g.DrawLine(insetPen, r.X + 1, r.Y + 1, r.Right - 2, r.Y + 1);
-                    g.DrawLine(insetPen, r.X + 1, r.Y + 1, r.X + 1, r.Bottom - 2);
-                }
+                g.DrawLine(hp, r.X + 1, r.Y + 1, r.Right - 2, r.Y + 1);
             }
-
-            // 16x16 px icon centred in the button
-            Bitmap iconBmp = PetIcons.GetIconBitmap(iconName);
-            if (iconBmp != null)
+            using (Pen fp = new Pen(ColWood0, 1f))
             {
-                int iconX = r.X + (r.Width - 16) / 2;
-                int iconY = r.Y + (r.Height - 16) / 2 + (isPressed ? 1 : 0);
-
-                if (!isEnabled)
-                {
-                    // Dimmed transparency for the disabled Home button
-                    using (ImageAttributes ia = new ImageAttributes())
-                    {
-                        ColorMatrix cm = new ColorMatrix
-                        {
-                            Matrix33 = 0.45f // 45% alpha
-                        };
-                        ia.SetColorMatrix(cm, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
-                        g.DrawImage(iconBmp, new Rectangle(iconX, iconY, 16, 16), 0, 0, 16, 16, GraphicsUnit.Pixel, ia);
-                    }
-                }
-                else
-                {
-                    g.DrawImage(iconBmp, new Rectangle(iconX, iconY, 16, 16), new Rectangle(0, 0, 16, 16), GraphicsUnit.Pixel);
-                }
+                g.DrawLine(fp, r.X + 1, r.Y, r.Right - 2, r.Y);
+                g.DrawLine(fp, r.X + 1, r.Bottom - 1, r.Right - 2, r.Bottom - 1);
+                g.DrawLine(fp, r.X, r.Y + 1, r.X, r.Bottom - 2);
+                g.DrawLine(fp, r.Right - 1, r.Y + 1, r.Right - 1, r.Bottom - 2);
             }
+        }
+
+        private static void DrawBitmap(Graphics g, Bitmap bmp, int x, int y, float alpha)
+        {
+            if (alpha >= 0.99f)
+            {
+                g.DrawImage(bmp, new Rectangle(x, y, 16, 16), new Rectangle(0, 0, 16, 16), GraphicsUnit.Pixel);
+                return;
+            }
+            using (ImageAttributes ia = new ImageAttributes())
+            {
+                ColorMatrix cm = new ColorMatrix { Matrix33 = alpha };
+                ia.SetColorMatrix(cm, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
+                g.DrawImage(bmp, new Rectangle(x, y, 16, 16), 0, 0, 16, 16, GraphicsUnit.Pixel, ia);
+            }
+        }
+
+        private int HitTestButton(Point p)
+        {
+            if (_rcBtnClose.Contains(p)) return BtnClose;
+            if (_isMessageMode) return -1;
+            if (_rcBtnFeed.Contains(p)) return BtnFeed;
+            if (_rcBtnPet.Contains(p)) return BtnPet;
+            if (_rcBtnCall.Contains(p)) return BtnCall;
+            if (_rcBtnHome.Contains(p)) return BtnHome;
+            if (_rcBtnClean.Contains(p)) return GetPoopCount() > 0 ? BtnClean : -1;
+            if (_rcBtnTrick.Contains(p)) return HasUnlockedTrick() ? BtnTrick : -1;
+            if (_rcBtnSound.Contains(p)) return BtnSound;
+            if (HasUpdate && _rcBtnUpdate.Contains(p)) return BtnUpdate;
+            return -1;
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            if (_isMessageMode) return;
             base.OnMouseMove(e);
-            _timeWithoutCursor = TimeSpan.Zero; // Reset the timer
+            _timeWithoutCursor = TimeSpan.Zero;
 
             int prevHover = _hoveredButton;
-            if (_rcBtnFeed.Contains(e.Location))
+            int hit = HitTestButton(e.Location);
+            _hoveredButton = hit;
+            Cursor = hit >= 0 ? Cursors.Hand : Cursors.Default;
+
+            if (hit == BtnClose) SetToolTip("Close");
+            else if (hit == BtnFeed) SetToolTip("Feed (hay)");
+            else if (hit == BtnPet) SetToolTip("Pet (+mood, +bond)");
+            else if (hit == BtnCall) SetToolTip("Call (runs to the cursor)");
+            else if (hit == BtnHome) SetToolTip("Open Bistro & Home");
+            else if (hit == BtnClean) SetToolTip("Clean all poops (+clovers, +mood)");
+            else if (hit == BtnTrick) SetToolTip("Perform a random trick");
+            else if (hit == BtnSound) SetToolTip(IsSoundEnabled() ? "Mute sounds" : "Enable sounds");
+            else if (hit == BtnUpdate) SetToolTip("Open update in Home");
+            else if (!_isMessageMode)
             {
-                _hoveredButton = 0;
-                Cursor = Cursors.Hand;
-                SetToolTip("Feed (hay)");
-            }
-            else if (_rcBtnPet.Contains(e.Location))
-            {
-                _hoveredButton = 1;
-                Cursor = Cursors.Hand;
-                SetToolTip("Pet (+5 mood, +1 bond)");
-            }
-            else if (_rcBtnCall.Contains(e.Location))
-            {
-                _hoveredButton = 2;
-                Cursor = Cursors.Hand;
-                SetToolTip("Call (runs to the cursor)");
-            }
-            else if (_rcBtnHome.Contains(e.Location))
-            {
-                _hoveredButton = 3;
-                Cursor = Cursors.Hand;
-                SetToolTip("Home");
+                int leftX = _rcNeedsCard.X + 6;
+                int rightX = _rcNeedsCard.X + 111;
+                int y0 = _rcNeedsCard.Y + 6;
+                if (_rcBtnClean.Contains(e.Location)) SetToolTip("Cage is clean");
+                else if (_rcBtnTrick.Contains(e.Location)) SetToolTip("No tricks unlocked yet");
+                else if (new Rectangle(leftX, y0, 102, 16).Contains(e.Location)) SetToolTipNeed("Fullness", BrainController.Instance?.Needs?.Satiety);
+                else if (new Rectangle(rightX, y0, 102, 16).Contains(e.Location)) SetToolTipNeed("Vitamin C", BrainController.Instance?.Needs?.VitaminC);
+                else if (new Rectangle(leftX, y0 + 18, 102, 16).Contains(e.Location)) SetToolTipNeed("Energy", BrainController.Instance?.Needs?.Energy);
+                else if (new Rectangle(rightX, y0 + 18, 102, 16).Contains(e.Location)) SetToolTipNeed("Mood", BrainController.Instance?.Needs?.Mood);
+                else if (new Rectangle(leftX, y0 + 36, 102, 16).Contains(e.Location)) SetToolTipNeed("Cleanliness", BrainController.Instance?.Needs?.Cleanliness);
+                else if (new Rectangle(rightX, y0 + 36, 102, 16).Contains(e.Location)) SetToolTipNeed("Teeth", BrainController.Instance?.Needs?.Teeth);
+                else SetToolTip(null);
             }
             else
             {
-                _hoveredButton = -1;
-                Cursor = Cursors.Default;
-
-                // Tooltips over the needs
-                var pet = BrainController.Instance?.Pet;
-                if (pet != null && pet.IsSick && new Rectangle(120, 6, 40, 16).Contains(e.Location))
-                {
-                    if (!string.Equals(_lastHoveredTip, "Sick – visit the vet in Home", StringComparison.Ordinal))
-                    {
-                        _lastHoveredTip = "Sick – visit the vet in Home";
-                        _toolTip.SetToolTip(this, "Sick – visit the vet in Home");
-                    }
-                }
-                else if (new Rectangle(8, 25, 70, 16).Contains(e.Location)) SetToolTipNeed("Fullness", BrainController.Instance?.Needs?.Satiety);
-                else if (new Rectangle(88, 25, 70, 16).Contains(e.Location)) SetToolTipNeed("Vitamin C", BrainController.Instance?.Needs?.VitaminC);
-                else if (new Rectangle(8, 43, 70, 16).Contains(e.Location)) SetToolTipNeed("Energy", BrainController.Instance?.Needs?.Energy);
-                else if (new Rectangle(88, 43, 70, 16).Contains(e.Location)) SetToolTipNeed("Mood", BrainController.Instance?.Needs?.Mood);
-                else if (new Rectangle(8, 61, 70, 16).Contains(e.Location)) SetToolTipNeed("Cleanliness", BrainController.Instance?.Needs?.Cleanliness);
-                else if (new Rectangle(88, 61, 70, 16).Contains(e.Location)) SetToolTipNeed("Teeth", BrainController.Instance?.Needs?.Teeth);
-                else SetToolTip(null);
+                SetToolTip(null);
             }
 
-            if (prevHover != _hoveredButton)
-            {
-                Invalidate();
-            }
+            if (prevHover != _hoveredButton) Invalidate();
         }
 
         private void SetToolTipNeed(string name, double? value)
         {
-            double val = value.GetValueOrDefault(100.0);
-            SetToolTip(string.Format("{0}: {1:0.#}%", name, val));
+            SetToolTip($"{name}: {value.GetValueOrDefault(100.0):0.#}%");
         }
 
         private void SetToolTip(string text)
         {
             if (string.Equals(_lastHoveredTip, text, StringComparison.Ordinal)) return;
             _lastHoveredTip = text;
-            if (string.IsNullOrEmpty(text))
-            {
-                _toolTip.Hide(this);
-            }
-            else
-            {
-                _toolTip.SetToolTip(this, text);
-            }
+            if (string.IsNullOrEmpty(text)) _toolTip.Hide(this);
+            else _toolTip.SetToolTip(this, text);
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
-            if (_isMessageMode) return;
             base.OnMouseDown(e);
             _timeWithoutCursor = TimeSpan.Zero;
-
             if (e.Button == MouseButtons.Left)
             {
-                if (_rcBtnFeed.Contains(e.Location)) _pressedButton = 0;
-                else if (_rcBtnPet.Contains(e.Location)) _pressedButton = 1;
-                else if (_rcBtnCall.Contains(e.Location)) _pressedButton = 2;
-                else if (_rcBtnHome.Contains(e.Location)) _pressedButton = 3;
-                else _pressedButton = -1;
-
+                _pressedButton = HitTestButton(e.Location);
                 Invalidate();
             }
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            if (_isMessageMode) return;
             base.OnMouseUp(e);
             _timeWithoutCursor = TimeSpan.Zero;
 
@@ -895,21 +1028,20 @@ namespace Cuy
                 _pressedButton = -1;
                 Invalidate();
 
-                if (clicked == 0 && _rcBtnFeed.Contains(e.Location))
+                if (clicked == HitTestButton(e.Location))
                 {
-                    OnBtnFeedClick();
-                }
-                else if (clicked == 1 && _rcBtnPet.Contains(e.Location))
-                {
-                    OnBtnPetClick();
-                }
-                else if (clicked == 2 && _rcBtnCall.Contains(e.Location))
-                {
-                    OnBtnCallClick();
-                }
-                else if (clicked == 3 && _rcBtnHome.Contains(e.Location))
-                {
-                    OnBtnHomeClick();
+                    switch (clicked)
+                    {
+                        case BtnClose: HideBubble(); break;
+                        case BtnFeed: OnBtnFeedClick(); break;
+                        case BtnPet: OnBtnPetClick(); break;
+                        case BtnCall: OnBtnCallClick(); break;
+                        case BtnHome:
+                        case BtnUpdate: OnBtnHomeClick(); break;
+                        case BtnClean: OnBtnCleanClick(); break;
+                        case BtnTrick: OnBtnTrickClick(); break;
+                        case BtnSound: OnBtnSoundClick(); break;
+                    }
                 }
             }
             else
@@ -931,49 +1063,67 @@ namespace Cuy
         private void OnBtnFeedClick()
         {
             var controller = BrainController.Instance;
-            if (controller != null)
-            {
-                controller.Feed("hay");
-            }
-            else if (_petForm != null)
-            {
-                _petForm.PlayAnimationByName("eat");
-            }
-
+            if (controller != null) controller.Feed("hay");
+            else if (_petForm != null) _petForm.PlayAnimationByName("eat");
             Invalidate();
         }
 
         private void OnBtnPetClick()
         {
             var controller = BrainController.Instance;
-            if (controller != null)
-            {
-                controller.PetPig();
-            }
-            else if (InteractionManager.Instance != null)
-            {
-                InteractionManager.Instance.TriggerPetting();
-            }
-            else if (_petForm != null)
-            {
-                _petForm.PlayAnimationByName("purr_pet");
-            }
-
+            if (controller != null) controller.PetPig();
+            else if (InteractionManager.Instance != null) InteractionManager.Instance.TriggerPetting();
+            else if (_petForm != null) _petForm.PlayAnimationByName("purr_pet");
             Invalidate();
         }
 
         private void OnBtnCallClick()
         {
             var controller = BrainController.Instance;
-            if (controller != null)
-            {
-                controller.CallPet();
-            }
-            else if (InteractionManager.Instance != null)
-            {
-                InteractionManager.Instance.CallPet();
-            }
+            if (controller != null) controller.CallPet();
+            else if (InteractionManager.Instance != null) InteractionManager.Instance.CallPet();
+            Invalidate();
+        }
 
+        private void OnBtnCleanClick()
+        {
+            var brain = BrainController.Instance;
+            var pet = brain?.Pet;
+            if (pet == null) return;
+
+            int poops = GetPoopCount();
+            if (poops <= 0) return;
+
+            pet.CleanAllPoops();
+            PoopManager.Instance?.CloseAllVisuals();
+            pet.AddClovers(poops);
+            pet.Needs.Mood = Math.Min(100.0, pet.Needs.Mood + 6.0);
+            pet.Count("cleanings");
+            brain.RequestAnimation("happy");
+            BrainController.Log($"[Bubble] Cage cleaned ({poops} poops removed, +{poops} clovers).");
+            Invalidate();
+        }
+
+        private void OnBtnTrickClick()
+        {
+            var brain = BrainController.Instance;
+            var pet = brain?.Pet;
+            if (pet == null) return;
+
+            var unlocked = pet.GetTricks().Where(t => t.Unlocked).ToList();
+            if (unlocked.Count == 0) return;
+
+            var trick = unlocked[_rng.Next(unlocked.Count)];
+            Cuy.Features.TricksFeature.PerformTrick(trick.Id, brain);
+            Invalidate();
+        }
+
+        private void OnBtnSoundClick()
+        {
+            var sm = SoundManager.Instance;
+            if (sm == null) return;
+            sm.SoundsEnabled = !sm.SoundsEnabled;
+            BrainController.Log($"[Bubble] Sounds toggled: {(sm.SoundsEnabled ? "on" : "off")}");
             Invalidate();
         }
 
