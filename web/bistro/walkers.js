@@ -24,14 +24,14 @@
     const p = { id, el, c, x: rnd(60, layer.clientWidth - 60), y: -40, vx: 0, vy: 0, on: null, hard: 0, dir: 1, act: 'idle', left: .5, goal: 0, goalY: null, base: null, rest: 0, held: false }; list[id] = p;
     let from = null, moved = false, trail = [];
     el.onpointerdown = e => { e.stopPropagation(); api.snd.unlock(); try { el.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone */ } from = [e.clientX, e.clientY, p.x, p.y]; moved = false; trail = []; };
-    el.onpointermove = e => { if (!from) return; const dx = e.clientX - from[0], dy = e.clientY - from[1]; if (!moved && Math.hypot(dx, dy) < 8) return; trail.push([performance.now(), e.clientX, e.clientY]); while (trail.length > 2 && trail[trail.length - 1][0] - trail[0][0] > 80) trail.shift(); if (!moved) { moved = true; p.held = true; p.on = null; api.snd.play('chirp', .3); } p.x = from[2] + dx; p.y = from[3] + dy; };
+    el.onpointermove = e => { if (!from) return; const dx = e.clientX - from[0], dy = e.clientY - from[1]; if (!moved && Math.hypot(dx, dy) < 8) return; trail.push([performance.now(), e.clientX, e.clientY]); while (trail.length > 2 && trail[trail.length - 1][0] - trail[0][0] > 80) trail.shift(); if (!moved) { moved = true; p.held = true; p.on = null; api.snd.play('pig_up', .3); } p.x = from[2] + dx; p.y = from[3] + dy; };
     const drop = e => { if (!from) return; from = null; if (p.held) {
       p.held = false; p.on = null; p.vx = p.vy = p.hard = 0; p.act = 'idle'; p.left = rnd(3, 6); p.rest = 10; p.base = p.y; const a = trail[0], z = trail[trail.length - 1], ms = trail.length > 1 ? z[0] - a[0] : 0; if (e.type !== 'pointerup' || ms < 8 || performance.now() - z[0] > 80) return;
-      const v = i => Math.max(-G.max, Math.min(G.max, (z[i] - a[i]) / ms * 1000)); p.vx = v(1); p.vy = v(2); if (lawn() != null) { p.base = p.y + p.vy * .12; if (Math.abs(p.vx) > 120) p.vy = Math.min(p.vy, -250); } if (Math.hypot(p.vx, p.vy) > 500) api.snd.wheek(); if (Math.abs(p.vx) > 40) p.dir = p.vx < 0 ? -1 : 1; return;
+      const v = i => Math.max(-G.max, Math.min(G.max, (z[i] - a[i]) / ms * 1000)); p.vx = v(1); p.vy = v(2); if (lawn() != null) { p.base = p.y + p.vy * .12; if (Math.abs(p.vx) > 120) p.vy = Math.min(p.vy, -250); } const spd = Math.hypot(p.vx, p.vy); if (spd > 150) api.snd.play('throw', Math.min(.35, .15 + spd / 4000)); if (spd > 500) api.snd.play('pig_wee', .3); if (Math.abs(p.vx) > 40) p.dir = p.vx < 0 ? -1 : 1; return;
     } if (e.type === 'pointerup' && !api.under(e)) W.pet(id); };
     el.onpointerup = drop; el.onpointercancel = drop;
   }
-  W.pet = id => { const p = list[id]; if (p) { p.act = 'happy'; p.left = 1.8; hearts(p); } api.snd.wheek(); api.pet(id); if (W.onPet) W.onPet(id); };
+  W.pet = id => { const p = list[id]; if (p) { p.act = 'happy'; p.left = 1.8; hearts(p); } api.snd.pig(id, 'hello', .3); api.pet(id); if (W.onPet) W.onPet(id); };
   W.eat = id => { const p = list[id]; if (p) { p.act = 'eat'; p.left = 3; hearts(p); } };
   const hearts = p => api.float(p.x / S.k, (p.y - 46 * S.k) / S.k, api.ic('i_heart', 1.5));
   W.start = a => { api = a; layer = document.querySelector('#walkers'); };
@@ -40,9 +40,9 @@
   // One step of a pig in the air. Returns true when it has landed for good.
   function fall(p, dt, floor, m, w, s) {
     const y0 = p.y; p.vy += G.gravity * dt; p.y += p.vy * dt; p.x += p.vx * dt;
-    if (p.x < m || p.x > w - m) { const e = p.x < m ? m : w - m; if (Math.abs(p.vx) > 200) api.snd.play('pop', .15); p.x = e - (p.x - e) * TOSS.wall; p.vx *= -TOSS.wall; }
+    if (p.x < m || p.x > w - m) { const e = p.x < m ? m : w - m; if (Math.abs(p.vx) > 200) api.snd.play('bump', Math.min(.3, Math.abs(p.vx) / 2500)); p.x = e - (p.x - e) * TOSS.wall; p.vx *= -TOSS.wall; }
     const top = p.vy > 0 && p.skip !== true && tops(s).filter(q => p.x > q[0] && p.x < q[1] && y0 <= q[2] + 1 && p.y >= q[2]).sort((a, b) => a[2] - b[2])[0], g = top ? top[2] : floor; if (p.y < g) return false;
-    const v = p.vy; p.y = g; p.hard = Math.max(p.hard, v); if (v > 60) { api.snd.play('pop', Math.min(.35, .08 + v / 6000)); S.burst(p.x / S.k, p.y / S.k, 'dust', v > G.hard ? 8 : 4); }
+    const v = p.vy; p.y = g; p.hard = Math.max(p.hard, v); if (v > 60) { if (v > G.hard) { api.snd.play('land_hard', .35); setTimeout(() => api.snd.play('pig_oof', .25), 150); } else if (top) api.snd.play('land_table', .3); else api.snd.play('land_soft', Math.min(.25, .08 + v / 6000)); S.burst(p.x / S.k, p.y / S.k, 'dust', v > G.hard ? 8 : 4); }
     if (v > G.hop) { p.vy = -v * G.bounce; p.vx *= .6; return false; }
     p.on = top || null; p.skip = false; p.vx = p.vy = 0; if (p.hard > G.hard) { p.act = 'front'; p.left = 1.8; } else { p.act = 'idle'; p.left = top ? rnd(...G.stay) : 1; } p.hard = 0; return true;
   }

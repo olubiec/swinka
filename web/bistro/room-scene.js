@@ -103,11 +103,34 @@
     for (const p of L.pigs) if (p.spin > 0) { p.spin -= dt; if (Math.floor(p.spin * 9) !== Math.floor((p.spin + dt) * 9)) p.dir = -p.dir; }
     const ev = R.step(s, L, dt, away()), out = [], snd = api.snd;
     for (const e of ev) {
-      if (e.type === 'land') { const x = X(e.x), y = Y(e.d) - (e.z || 0); if (e.v > 60) S.burst(x, y, 'dust', e.pig ? 5 : 8); snd.play('pop', Math.min(.35, e.v / 1100)); }
-      else if (e.type === 'bounce' || e.type === 'kick') snd.play('pop', .15);
-      else if (e.type === 'use') { const p = L.pigs.find(q => q.id === e.who), x = p ? X(p.x) : 0, y = p ? Y(p.d) - p.z - 20 : 0; if (e.what === 'eat' || e.what === 'drink') snd.play('crunch_1', .25); if (e.what === 'bath') S.burst(x, y, 'drop', 18); if (e.what === 'sleep') snd.play('purr', .2); if (e.what === 'mirror') hearts(p); }
-      else if (e.type === 'hide') S.burst(X(e.x), Y(e.d) - 14, 'dust', 6);
-      else if (e.type === 'door') snd.play('chirp', .15); else if (e.type === 'guest') api.toast(D.STAFF[e.who].name + ' drops in to say hello', 'i_heart');
+      if (e.type === 'land') {
+        const x = X(e.x), y = Y(e.d) - (e.z || 0);
+        if (e.v > 60) S.burst(x, y, 'dust', e.pig ? 5 : 8);
+        if (e.pig) {
+          if (e.v > D.TOSS.hard) { snd.play('land_hard', .35); setTimeout(() => snd.play('pig_oof', .25), 150); }
+          else if (e.on != null) snd.play('land_table', .3);
+          else snd.play('land_soft', Math.min(.25, .08 + e.v / 2200));
+        } else if (e.id) {
+          const f = F[e.id];
+          if (f && f.kind === 'toy') snd.play('ball', Math.min(.3, .1 + e.v / 1400));
+          else if (f && (f.cat === 'bed' || f.cat === 'rug' || e.id === 'pouf' || e.id === 'plush' || /sofa|chair/.test(e.id))) snd.play('furn_soft', .3);
+          else if (f && /bowl|plant_/.test(e.id)) snd.play('furn_clay', .25);
+          else snd.play('furn_wood', .3);
+        } else snd.play('land_soft', Math.min(.25, .08 + e.v / 2200));
+      }
+      else if (e.type === 'bounce') snd.play(e.pig ? 'bump' : 'ball', .2);
+      else if (e.type === 'kick') snd.play('ball', .2);
+      else if (e.type === 'use') {
+        const p = L.pigs.find(q => q.id === e.who), x = p ? X(p.x) : 0, y = p ? Y(p.d) - p.z - 20 : 0;
+        if (e.what === 'eat') snd.play('crunch', .25);
+        if (e.what === 'drink') snd.play('drink', .2);
+        if (e.what === 'bath') { S.burst(x, y, 'drop', 18); snd.play('splash', .3); }
+        if (e.what === 'sleep') { snd.play('hay', .2); snd.play('purr', .2); }
+        if (e.what === 'read') snd.play('book', .15);
+        if (e.what === 'mirror') hearts(p);
+      }
+      else if (e.type === 'hide') { S.burst(X(e.x), Y(e.d) - 14, 'dust', 6); snd.play('hay', .2); }
+      else if (e.type === 'door') snd.play('door_room', .2); else if (e.type === 'guest') api.toast(D.STAFF[e.who].name + ' drops in to say hello', 'i_heart');
       else out.push(e);
     }
     if (out.length) api.events(out);
@@ -137,7 +160,7 @@
     if (!press.drag) {
       if (Math.hypot(x - press.x, y - press.y) < 4) return; press.drag = true; clearTimeout(press.long);
       const q = press.pig || press.item;
-      if (q) { const b = press.pig ? q : R.body(L, q); press.dx = q.x - (press.x + cam); press.dy = (press.item && F[q.id].kind === 'wall' ? wall() - q.d : Y(q.d) - b.z) - press.y; b.held = true; press.from = [q.x, q.d]; if (press.pig) { q.on = null; q.fly = false; q.path = null; q.then = null; q.chase = null; api.snd.play('chirp', .3); } else if (M.edit) { sel = q.u; barSig = ''; press.riders = R.riders(L.room, q).map(r => [r, r.x - q.x, r.d - q.d]); } }
+      if (q) { const b = press.pig ? q : R.body(L, q); press.dx = q.x - (press.x + cam); press.dy = (press.item && F[q.id].kind === 'wall' ? wall() - q.d : Y(q.d) - b.z) - press.y; b.held = true; press.from = [q.x, q.d]; if (press.pig) { q.on = null; q.fly = false; q.path = null; q.then = null; q.chase = null; api.snd.play('pig_up', .3); } else if (M.edit) { sel = q.u; barSig = ''; api.snd.play('furn_up', .25); press.riders = R.riders(L.room, q).map(r => [r, r.x - q.x, r.d - q.d]); } }
     }
     if (press.pig || press.item) carry(); else look(press.cam - (x - press.x));
   };
@@ -146,7 +169,7 @@
   M.up = (e, x, y) => {
     if (!press || press.id !== e.pointerId) return; const q = press, cancel = e.type === 'pointercancel'; clearTimeout(q.long); press = null; ghost = null; const s = api.s;
     if (!q.drag) { if (!cancel) tap(q); return; }
-    if (q.pig) { const [vx, vy] = cancel ? [0, 0] : speed(q); if (Math.hypot(vx, vy) > 90) { R.toss(L, q.pig, vx, vy * .16, -vy * .9); api.snd.wheek(); } else R.drop(L, q.pig, L.late); return; }
+    if (q.pig) { const [vx, vy] = cancel ? [0, 0] : speed(q), spd = Math.hypot(vx, vy); if (spd > 90) { R.toss(L, q.pig, vx, vy * .16, -vy * .9); api.snd.play('throw', Math.min(.35, .15 + spd / 1800)); if (spd > 240) api.snd.play('pig_wee', .3); } else R.drop(L, q.pig, L.late); return; }
     if (!q.item) return; const i = q.item, b = R.body(L, i), f = F[i.id]; b.held = false; b.vz = 0;
     if (!M.edit) { // throw
       const [vx, vy] = speed(q);
@@ -155,25 +178,25 @@
     const to = { id: i.id, x: i.x, d: i.d }, rest = { size: L.room.size, items: L.room.items.filter(o => o !== i) };
     if (R.settle(rest, to)) { i.x = to.x; i.d = to.d; } else { [i.x, i.d] = q.from; api.toast('There is no space for it'); }
     for (const [r, rx, rd] of q.riders || []) { r.x = i.x + rx; r.d = i.d + rd; }
-    if (f.kind === 'rug') b.z = 0; if (f.kind === 'wall') { b.z = 0; b.hit = 0; api.snd.play('pop', .25); } if (f.kind === 'floor') R.nudge(L); api.save();
+    if (f.kind === 'rug') b.z = 0; if (f.kind === 'wall') { b.z = 0; b.hit = 0; api.snd.play('wall_hang', .3); } if (f.kind === 'floor') R.nudge(L); api.save();
   };
   function tap(q) {
     const s = api.s, me = L.pigs.find(p => p.id === L.id && !p.guest);
     if (q.wish) return wish(s);
     if (M.edit) { sel = q.over ? q.over.u : null; barSig = ''; if (q.over) api.snd.play('pop', .15); return; }
-    if (q.pig) { api.snd.wheek(); hearts(q.pig); if (!q.pig.path) { if (q.pig.on == null) q.pig.act = 'happy'; q.pig.left = Math.max(1.6, q.pig.on == null ? 0 : q.pig.left); } api.pet(q.pig.id); if (window.WALKERS.onPet) window.WALKERS.onPet(q.pig.id); return; }
+    if (q.pig) { api.snd.pig(q.pig.id, 'hello', .3); hearts(q.pig); if (!q.pig.path) { if (q.pig.on == null) q.pig.act = 'happy'; q.pig.left = Math.max(1.6, q.pig.on == null ? 0 : q.pig.left); } api.pet(q.pig.id); if (window.WALKERS.onPet) window.WALKERS.onPet(q.pig.id); return; }
     const i = q.over;
     if (!i) { if (q.y < wall()) { if (Math.abs(q.x - X(28)) < 20 && q.y > wall() - 58) api.goTo('bistro'); return; } if (me) { const t = R.free(L, q.x + cam, clamp((q.y - wall()) / deep(), 6, 98)); R.walk(L, me, t[0], t[1]); S.burst(X(t[0]), Y(t[1]), 'dust', 4); } return; }
     const f = F[i.id], b = R.body(L, i);
-    if (f.kind === 'toy') { b.vz = 170; b.vx = (Math.random() - .5) * 120; L.thrown = true; if (me) { R.chase(me, i.u, 8); me.left = Math.min(me.left, .3); } api.snd.play('pop', .2); return; }
-    if (f.light && f.use !== 'music') { i.l = i.l ? 0 : 1; api.snd.note([i.l ? 392 : 587], .12); api.save(); if (f.use === 'warm' && !i.l && me) R.use(L, me, i); return; }
+    if (f.kind === 'toy') { b.vz = 170; b.vx = (Math.random() - .5) * 120; L.thrown = true; if (me) { R.chase(me, i.u, 8); me.left = Math.min(me.left, .3); } api.snd.play('ball', .25); return; }
+    if (f.light && f.use !== 'music') { i.l = i.l ? 0 : 1; api.snd.play(i.l ? 'ui_switch_off' : 'ui_switch_on', .25); api.save(); if (f.use === 'warm' && !i.l && me) R.use(L, me, i); return; }
     if (i.id === 'frame_big') { const done = Object.keys(s.art).filter(k => s.art[k].done); if (!done.length) return api.coloring(); i.a = done[(done.indexOf(i.a || s.framed) + 1) % done.length]; api.snd.play('pop', .2); api.save(); return; }
     b.hit = .16; if (f.use && me) { if (!R.use(L, me, i)) api.toast('The way to it is blocked. Move the furniture a little.'); else S.burst(X(i.x), rect(i)[1] + 6, 'spark', 5); } else api.snd.play('pop', .15);
     if (f.use === 'music') api.music(i.id.replace('_on', ''));
   }
   function wish(s) {
     const w = s.wish[L.id], n = D.STAFF[L.id].name; if (!w) return;
-    if (w.k === 'snack') { const ev = []; if (C.feedPig(s, L.id, w.v, ev)) { M.react(L.id, 'eat'); api.snd.play('crunch_1', .4); api.events(ev); } else api.toast(`${n} would like ${D.CROPS[w.v].name.toLowerCase()}. Harvest some in the garden.`, 'i_' + w.v); }
+    if (w.k === 'snack') { const ev = []; if (C.feedPig(s, L.id, w.v, ev)) { M.react(L.id, 'eat'); api.snd.play('crunch', .35); api.snd.pig(L.id, 'happy', .3); api.events(ev); } else api.toast(`${n} would like ${D.CROPS[w.v].name.toLowerCase()}. Harvest some in the garden.`, 'i_' + w.v); }
     if (w.k === 'pet') api.toast(`${n} would like to be petted. Tap ${n}.`, 'i_heart');
     if (w.k === 'play') api.toast(`${n} wants to play. Throw the ball.`);
     if (w.k === 'use') { const i = L.room.items.find(q => q.id === w.v); if (i) { const me = L.pigs.find(p => p.id === L.id && !p.guest); if (me && !R.use(L, me, i)) api.toast('The way to it is blocked. Move the furniture a little.'); } else api.toast(`${n} misses this: ${F[w.v].name}`); }
@@ -205,7 +228,7 @@
     if (a === 'edit') edit(true); if (a === 'done') edit(false); if (a === 'shop') api.shop(); if (a === 'put') M.put(v);
     const o = L.room.items.find(i => i.u === sel); if (!o) return;
     if (a === 'turn') { o.f = o.f ? 0 : 1; api.save(); }
-    if (a === 'away' || a === 'sell') { const f = o.id; C.takeAway(s, M.id, o.u); if (a === 'sell') { const c = C.sellFurniture(s, f); api.toast(`Sold for ${c}`, 'i_clover'); api.snd.note([880, 1175], .14); } sel = null; barSig = ''; api.save(); }
+    if (a === 'away' || a === 'sell') { const f = o.id; C.takeAway(s, M.id, o.u); if (a === 'sell') { const c = C.sellFurniture(s, f); api.toast(`Sold for ${c}`, 'i_clover'); api.snd.play('coin', .35); } sel = null; barSig = ''; api.save(); }
   });
   $('#plate').addEventListener('click', () => api.visit(M.id));
   Object.defineProperty(M, 'live', { get: () => L });

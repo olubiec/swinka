@@ -36,7 +36,34 @@
     const dots = { garden: gDot, kitchen: kDot, bistro: bDot, room: keys(s.wish).length > 0, shop: keys(D.DISHES).some(d => C.starReady(s, d) && s.coins >= C.starCost(s, d)), fun: C.presentReady(s, dayKey()) };
     document.querySelectorAll('#nav button').forEach(e => { e.classList.toggle('on', e.dataset.p === S.place); e.classList.toggle('dot', !!dots[e.dataset.p] && S.place !== e.dataset.p); });
   }
-  function goTo(p) { RS.leave(); S.place = p; const low = p === 'garden' || p === 'room'; $('#app').classList.toggle('inroom', p === 'room'); $('#roombar').hidden = $('#plate').hidden = p !== 'room'; S.fx = []; $('#floats').textContent = ''; $('#seeds').hidden = p !== 'garden'; if (p === 'garden') seeds(); S.bottom = Math.ceil((66 + (low ? 74 : 0) + safeB()) / S.k); if (p === 'room') RS.enter(); shown = ''; hud(); }
+  function playerSfx(p, stop) {
+    if (stop) { if (p === 'player_turntable' || p === 'player_portable' || p === 'player_gramophone') SND.play('rec_stop', .25); return; }
+    if (p === 'player_cassette') SND.play('rec_tape', .25);
+    else if (p === 'player_jukebox') SND.play('rec_coin', .25);
+    else if (p === 'player_boombox') SND.play('ui_switch_on', .25);
+    else SND.play('rec_needle', .25);
+  }
+  function syncAmb() {
+    if (!s) return;
+    const now = Date.now(), w = S.weather && S.weather.type, sky = S.sky(now), night = (sky.t > .5 ? sky.b : sky.a) === 'night' || (sky.t > .5 ? sky.b : sky.a) === 'evening';
+    if (S.place === 'kitchen') {
+      const pot = s.stations.pot && s.stations.pot.jobs.length > 0, oven = s.stations.oven && s.stations.oven.jobs.length > 0;
+      SND.loop('kitchen', pot ? 'simmer_loop' : oven ? 'oven_loop' : null, .08);
+    } else SND.loop('kitchen', null);
+    if (w === 'rain') return SND.loop('amb', S.place === 'garden' ? 'amb_rain_out' : 'amb_rain_in', S.place === 'garden' ? .16 : .10);
+    if (S.place === 'garden') return SND.loop('amb', night ? 'amb_garden_night' : 'amb_garden_day', night ? .10 : .12);
+    if (S.place === 'bistro') {
+      const fire = /fireplace_on|brazier_on/.test(s.decor.hearth) && !s.dark.hearth;
+      const busy = s.tables.some(t => t.open && t.phase !== 'empty');
+      return SND.loop('amb', fire ? 'amb_fire' : busy ? 'amb_bistro' : null, fire ? .10 : .08);
+    }
+    if (S.place === 'room' && RS.live) {
+      const fire = RS.live.room.items.some(i => /fireplace_on|brazier_on/.test(i.id) && !i.l);
+      return SND.loop('amb', fire ? 'amb_fire' : null, .10);
+    }
+    SND.loop('amb', null);
+  }
+  function goTo(p) { const prev = S.place; RS.leave(); S.place = p; const low = p === 'garden' || p === 'room'; $('#app').classList.toggle('inroom', p === 'room'); $('#roombar').hidden = $('#plate').hidden = p !== 'room'; S.fx = []; $('#floats').textContent = ''; $('#seeds').hidden = p !== 'garden'; if (p === 'garden') { seeds(); if (prev !== 'garden') SND.play('gate', .15); } S.bottom = Math.ceil((66 + (low ? 74 : 0) + safeB()) / S.k); if (p === 'room') RS.enter(); syncAmb(); shown = ''; hud(); }
   const safeB = () => parseFloat(getComputedStyle($('#nav')).paddingBottom) || 0;
   let seedSig = '';
   function seeds() {
@@ -49,8 +76,8 @@
 
   // ---- sheets ----
   const VIEW = {};
-  const open = (name, arg) => { sheet = { name, arg }; $('#sheet').hidden = false; paint(true); };
-  const close = () => { sheet = null; $('#sheet').hidden = true; save(); };
+  const open = (name, arg) => { const was = !!sheet; sheet = { name, arg }; $('#sheet').hidden = false; if (!was) SND.play(name === 'diary' ? 'diary_page' : 'ui_open', name === 'diary' ? .25 : .2); paint(true); };
+  const close = () => { if (sheet) SND.play('ui_close', .15); sheet = null; $('#sheet').hidden = true; save(); };
   function paint(top) { if (!sheet) return; const v = VIEW[sheet.name](sheet.arg), b = $('#sheet .body'), y = b.scrollTop; $('#sheet h2').textContent = v[0]; b.innerHTML = v[1]; b.scrollTop = top ? 0 : y; b.querySelectorAll('.tabs').forEach(t => { const on = t.querySelector('.on'); if (on) t.scrollLeft = on.offsetLeft - t.offsetLeft - 60; }); b.querySelectorAll('canvas.pig').forEach(c => S.pigCanvas(c.dataset.pig, c, c.dataset.anim)); }
   const btn = (act, html, off, cls) => `<button class="btn ${cls || ''}" data-act="${act}" ${off ? 'disabled' : ''}>${html}</button>`;
   const pigEl = (id, anim) => `<canvas class="pig" width="64" height="64" data-pig="${id}" data-anim="${anim || 'idle'}"></canvas>`;
@@ -93,7 +120,7 @@
     if (p.wait) { p.wait -= dt; if (p.wait <= 0) { if (p.points.length < 3) aim(); else { p.done = C.prepare(s, p.job, p.points.reduce((a, b) => a + b, 0)); SND.note(p.done === 'perfect' ? [523, 659, 784, 1046] : p.done === 'good' ? [523, 659] : [440]); save(); } paint(); } return; }
     p.t += dt * C.prepSpeed(p.d, p.points.length); const u = p.t % 2; p.x = u > 1 ? 2 - u : u; const m = $('#sheet .gauge em'); if (m) m.style.left = p.x * 100 + '%';
   }
-  function stopPrep() { const p = prep; if (!p || p.wait || p.done) return; const n = C.prepPoints(p.x, p.mid, C.prepGold(s, p.d)); buzz(n === 2 ? 18 : n ? 8 : 0); p.points.push(n); p.wait = .65; if (n) SND.note(n === 2 ? [784, 1046] : [659]); else SND.play('pop', .3); SND.play('crunch_' + (1 + p.points.length % 2), .35); paint(); }
+  function stopPrep() { const p = prep; if (!p || p.wait || p.done) return; const n = C.prepPoints(p.x, p.mid, C.prepGold(s, p.d)); buzz(n === 2 ? 18 : n ? 8 : 0); p.points.push(n); p.wait = .65; const at = D.DISHES[p.d].at; if (n) SND.note(n === 2 ? [784, 1046] : [659]); else SND.play('ui_no', .25); SND.play(at === 'pot' ? 'pot' : at === 'oven' ? 'oven' : 'chop', .35); paint(); }
   // the marker stops when the finger lands, not when it leaves; a click without a finger is the keyboard
   $('#sheet').addEventListener('pointerdown', e => { if (e.target.closest('.stop')) { e.preventDefault(); SND.unlock(); stopPrep(); } });
   $('#sheet').addEventListener('click', e => { if (!e.detail && e.target.closest('.stop')) { stopPrep(); setTimeout(() => { const b = $('#sheet .stop'); if (b) b.focus(); }, 700); } });
@@ -180,30 +207,30 @@
   VIEW.away = c => ['Welcome back', `<div class="center">${pigEl('james', 'happy')}<p>Your helpers kept the bistro open.</p><div class="big">${ic('i_clover', 2)} +${fmt(c)}</div>${btn('close', 'Thank you', false, 'wide')}</div>`];
 
   const ACT = {
-    mus(k) { const m = s.music; if (k === 'play') s.settings.music = !s.settings.music; else if (k === 'shuffle' || k === 'repeat') m[k] = !m[k]; else { m.rec = C.nextRecord(s, k === 'next' ? 1 : -1); shelf = D.RECORDS[m.rec].series; s.settings.music = true; } SND.apply(); },
-    rec(k) { const had = s.records[k]; if (!had && !C.buyRecord(s, k)) return; if (!had) { toast('New record: ' + D.RECORDS[k].name, 'rec_' + k); SND.note([523, 659, 784]); } s.music.rec = k; s.settings.music = true; SND.apply(); },
-    player(p) { s.music.player = p; s.settings.music = true; SND.apply(); }, shelf(k) { shelf = k; }, shopMusic() { shopTab = 'room'; roomTab = 'music'; if (!sheet) return; open('shop'); return true; },
-    close, cook(d) { if (C.cook(s, d, Date.now())) { S.act.cook = { at: D.DISHES[d].at, t: S.time() }; SND.play('crunch_1', .4); if (s.settings.hand) { startPrep(d, s.stations[D.DISHES[d].at].jobs.slice(-1)[0]); return true; } if (C.whyNot(s, d) === 'busy') close(); } },
-    grade(n) { rushPick += +n; }, rush() { if (C.startRush(s, rushPick)) { close(); goTo('bistro'); SND.note([523, 659, 784, 1046]); buzz(30); toast('The doors are open!', 'i_heart'); return true; } },
-    station(k) { open('station', k); return true; }, hand() { s.settings.hand = !s.settings.hand; },
-    upgrade(a) { if (C.upgradeStation(s, a)) { SND.note([523, 659, 784]); toast('Station upgraded', 'i_upgrade_arrow'); } },
+    mus(k) { const m = s.music; if (k === 'play') { s.settings.music = !s.settings.music; playerSfx(m.player, !s.settings.music); } else if (k === 'shuffle' || k === 'repeat') m[k] = !m[k]; else { m.rec = C.nextRecord(s, k === 'next' ? 1 : -1); shelf = D.RECORDS[m.rec].series; s.settings.music = true; playerSfx(m.player, false); } SND.apply(); },
+    rec(k) { const had = s.records[k]; if (!had && !C.buyRecord(s, k)) { SND.play('ui_no', .25); return; } if (!had) { toast('New record: ' + D.RECORDS[k].name, 'rec_' + k); SND.play('buy', .4); } s.music.rec = k; s.settings.music = true; playerSfx(s.music.player, false); SND.apply(); },
+    player(p) { s.music.player = p; s.settings.music = true; playerSfx(p, false); SND.apply(); }, shelf(k) { shelf = k; }, shopMusic() { shopTab = 'room'; roomTab = 'music'; if (!sheet) return; open('shop'); return true; },
+    close, cook(d) { if (C.cook(s, d, Date.now())) { const at = D.DISHES[d].at; S.act.cook = { at, t: S.time() }; SND.play(at === 'pot' ? 'pot' : at === 'oven' ? 'oven' : 'chop', .35); syncAmb(); if (s.settings.hand) { startPrep(d, s.stations[at].jobs.slice(-1)[0]); return true; } if (C.whyNot(s, d) === 'busy') close(); } else SND.play('ui_no', .25); },
+    grade(n) { rushPick += +n; }, rush() { if (C.startRush(s, rushPick)) { close(); goTo('bistro'); SND.play('game_start', .35); buzz(30); toast('The doors are open!', 'i_heart'); return true; } else SND.play('ui_no', .25); },
+    station(k) { open('station', k); return true; }, hand() { s.settings.hand = !s.settings.hand; SND.play(s.settings.hand ? 'ui_switch_on' : 'ui_switch_off', .25); },
+    upgrade(a) { if (C.upgradeStation(s, a)) { SND.play('buy', .4); toast('Station upgraded', 'i_upgrade_arrow'); } else SND.play('ui_no', .25); },
     tab(t) { shopTab = t; paint(true); }, decorTab(t) { decorTab = t; },
-    hire(id) { const had = s.staff[id]; if (C.hire(s, id)) { SND.wheek(); toast(had ? D.STAFF[id].name + ' learned to work faster' : (id === 'kuki' ? 'Kuki looks after the garden now' : D.STAFF[id].name + ' joined the team'), 'i_heart'); if (!had && id !== 'kuki') C.setWalk(s, id, true); } },
+    hire(id) { const had = s.staff[id]; if (C.hire(s, id)) { if (!had) { SND.play('pig_joins', .5); SND.duck(); } else SND.pig(id, 'happy', .35); toast(had ? D.STAFF[id].name + ' learned to work faster' : (id === 'kuki' ? 'Kuki looks after the garden now' : D.STAFF[id].name + ' joined the team'), 'i_heart'); if (!had && id !== 'kuki') C.setWalk(s, id, true); } else SND.play('ui_no', .25); },
     update() { save(); window.DESKTOP.send('apply_update'); toast('Downloading the new version'); },
-    present() { const p = C.openPresent(s, dayKey()); if (!p) return; SND.note([523, 659, 784, 1046]); open('present', p); return true; },
+    present() { const p = C.openPresent(s, dayKey()); if (!p) return; SND.play('present_open', .45); open('present', p); return true; },
     trick(a) { const [id, t] = a.split('/'); if (window.WALKERS.away.includes(id)) { toast(D.STAFF[id].name + ' is out for a walk on your screen', 'i_pig_head'); return; } RS.id = id; close(); goTo('room'); if (RS.trick(id, t)) C.trick(s, id, t, pend); return true; },
     pig(id) { open('pig', id); return true; }, petPig(id) { window.WALKERS.pet(id); RS.react(id, 'happy'); }, visit(id) { RS.id = id; close(); goTo('room'); return true; },
     room(id) { RS.id = id; if (S.place === 'room') RS.enter(); }, roomTab(t) { roomTab = t; paint(true); return true; },
-    furn(f) { if (C.buyFurniture(s, f)) { SND.note([523, 659]); ACT.put(f); } return true; }, put(f) { close(); if (S.place !== 'room') goTo('room'); RS.put(f); return true; },
-    skin(k) { if (C.setSkin(s, RS.id, roomTab, k)) SND.note([659, 784]); }, grow() { if (C.growRoom(s, RS.id)) { SND.note([523, 659, 784]); toast('More space for ' + D.STAFF[RS.id].name, 'i_place_house'); } }, clean() { window.DESKTOP.send('clean'); },
+    furn(f) { if (C.buyFurniture(s, f)) { SND.play('buy', .4); ACT.put(f); } else SND.play('ui_no', .25); return true; }, put(f) { close(); if (S.place !== 'room') goTo('room'); RS.put(f); return true; },
+    skin(k) { if (C.setSkin(s, RS.id, roomTab, k)) SND.play('buy', .4); else SND.play('ui_no', .25); }, grow() { if (C.growRoom(s, RS.id)) { SND.play('buy', .4); toast('More space for ' + D.STAFF[RS.id].name, 'i_place_house'); } else SND.play('ui_no', .25); }, clean() { window.DESKTOP.send('clean'); },
     walk(id) { const on = !walking(id); if (window.DESKTOP.on) { if (!window.DESKTOP.walk(id, on)) toast(D.STAFF[id].name + ' is still packing'); } else if (!C.setWalk(s, id, on)) toast('Two pigs are walking already', 'i_pig_head'); },
-    snack(x) { const [id, v] = x.split('/'); if (C.feedPig(s, id, v, pend)) { RS.react(id, 'eat'); SND.play('crunch_1', .4); window.WALKERS.eat(id); window.DESKTOP.send('bistro.snack', { item: v }); window.DESKTOP.send('feed', { item: v }); toast(D.STAFF[id].name + ' says thank you', 'i_heart'); } },
-    buy(k) { if (k === 'plot' ? C.buyPlot(s) : C.buyTable(s)) { SND.note([523, 659]); toast(k === 'plot' ? 'New bed in the garden' : 'New table in the bistro', 'i_check'); } },
-    perfect(d) { if (C.perfect(s, d)) { SND.note([659, 784, 988]); toast(D.DISHES[d].name + ': star ' + C.stars(s, d), 'i_star'); } }, feast() { if (C.feast(s)) { SND.note([523, 659, 784, 1046, 1319]); SND.wheek(); toast('What a feast! The whole town came', 'i_gift'); } },
-    decor(id) { const n = s.owned[id]; if (C.decorate(s, decorTab, id)) { SND.play('pop', .4); if (!n) SND.note([659, 784]); } },
+    snack(x) { const [id, v] = x.split('/'); if (C.feedPig(s, id, v, pend)) { RS.react(id, 'eat'); SND.play('crunch', .3); SND.pig(id, 'happy', .3); window.WALKERS.eat(id); window.DESKTOP.send('bistro.snack', { item: v }); window.DESKTOP.send('feed', { item: v }); toast(D.STAFF[id].name + ' says thank you', 'i_heart'); } else SND.play('ui_no', .25); },
+    buy(k) { if (k === 'plot' ? C.buyPlot(s) : C.buyTable(s)) { SND.play('buy', .4); toast(k === 'plot' ? 'New bed in the garden' : 'New table in the bistro', 'i_check'); } else SND.play('ui_no', .25); },
+    perfect(d) { if (C.perfect(s, d)) { SND.play('goal', .4); toast(D.DISHES[d].name + ': star ' + C.stars(s, d), 'i_star'); } else SND.play('ui_no', .25); }, feast() { if (C.feast(s)) { SND.play('level_up', .5); SND.duck(); toast('What a feast! The whole town came', 'i_gift'); } else SND.play('ui_no', .25); },
+    decor(id) { const n = s.owned[id]; if (C.decorate(s, decorTab, id)) { SND.play(n ? 'pop' : 'buy', .4); syncAmb(); } else SND.play('ui_no', .25); },
     coloring() { close(); window.COLORING.open(API); }, mini(k) { close(); window.MINIS.open(k, API); },
-    swap() { C.swapOrder(s); }, deliver() { const c = C.deliver(s, pend); if (c) { SND.note([523, 659, 784, 1046]); toast('Party delivered, +' + c, 'i_gift'); close(); } },
-    set(k) { s.settings[k] = !s.settings[k]; SND.on = s.settings; SND.apply(); }, view(v) { open(v); },
+    swap() { C.swapOrder(s); }, deliver() { const c = C.deliver(s, pend); if (c) { SND.play('coin', .4); toast('Party delivered, +' + c, 'i_gift'); close(); } else SND.play('ui_no', .25); },
+    set(k) { s.settings[k] = !s.settings[k]; SND.on = s.settings; SND.apply(); SND.play(s.settings[k] ? 'ui_switch_on' : 'ui_switch_off', .25); }, view(v) { open(v); },
     erase() { s = C.newState(Date.now()); s.settings = { ...SND.on }; frame(); save(); close(); goTo('garden'); },
     copy() { const t = $('#code'); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(() => toast('Copied', 'i_check')).catch(() => { t.select(); toast('Selected. Use Copy on your keyboard.'); }); return true; },
     paste() { try { const o = JSON.parse(decodeURIComponent(escape(atob($('#code').value.trim())))); if (!o || o.v !== 1) throw 0; use(o); stale = false; frame(); save(); close(); goTo('bistro'); toast('Game loaded', 'i_check'); } catch (e) { toast('That code is not complete'); } return true; }
@@ -221,10 +248,10 @@
   let drag = null;
   function plot(i, tap) {
     const now = Date.now(), p = s.plots[i], L = S.places.garden.layout()[i];
-    if (!p.open) { if (tap && i === C.nextPlot(s)) { if (C.buyPlot(s)) { SND.note([523, 659]); S.burst(L.cx, L.y + 12, 'dirt', 12); toast('New bed in the garden', 'i_check'); } else toast('A new bed costs ' + D.PLOT_COST[i], 'i_clover'); } return ''; }
-    if (!p.crop) { if (drag && drag.mode === 'cut') return ''; if (C.plant(s, i, s.seed, now)) { S.burst(L.cx, L.y + 14, 'dirt', 8); SND.play('pop', .3); return 'plant'; } return ''; }
+    if (!p.open) { if (tap && i === C.nextPlot(s)) { if (C.buyPlot(s)) { SND.play('buy', .4); S.burst(L.cx, L.y + 12, 'dirt', 12); toast('New bed in the garden', 'i_check'); } else { SND.play('ui_no', .25); toast('A new bed costs ' + D.PLOT_COST[i], 'i_clover'); } } return ''; }
+    if (!p.crop) { if (drag && drag.mode === 'cut') return ''; if (C.plant(s, i, s.seed, now)) { S.burst(L.cx, L.y + 14, 'dirt', 8); SND.play('plant', .3); return 'plant'; } return ''; }
     if (drag && drag.mode === 'plant') return '';
-    const c = C.harvest(s, i, now); if (c) { S.burst(L.cx, L.y + 10, 'spark', 10); SND.play('crunch_2', .4); float(L.cx, L.y, `+${D.CROP_YIELD} ${ic('i_' + c, 1.5)}`, 'g'); seeds(); return 'cut'; }
+    const c = C.harvest(s, i, now); if (c) { S.burst(L.cx, L.y + 10, 'spark', 10); SND.play('harvest', .4); float(L.cx, L.y, `+${D.CROP_YIELD} ${ic('i_' + c, 1.5)}`, 'g'); seeds(); return 'cut'; }
     if (tap) float(L.cx, L.y, Math.ceil(D.CROPS[p.crop].time * (1 - C.growth(p, now))) + ' s', 'g'); return '';
   }
   function tapScene(h) {
@@ -233,7 +260,7 @@
       if (!C.stationOpen(s, h.at)) return toast(`${D.STATIONS[h.at].name} opens at level ${D.STATIONS[h.at].level}`, 'i_padlock');
       const ready = s.stations[h.at].jobs.filter(j => C.jobProgress(j, now) >= 1), got = C.collect(s, h.at, now, pend);
       if (got.length) { SND.note([659, 880]); S.burst(h.x, h.y, 'spark', 12); got.forEach((d, i) => float(h.x + i * 26 - (got.length - 1) * 13, h.y, `+${C.portions(ready[i])} ${ic('dish_' + d, 1.5)}`)); return; }
-      if (s.stations[h.at].jobs.length >= C.slots(s, h.at)) { if (C.stir(s, h.at)) { S.burst(h.x, h.y, 'spark', 4); SND.play('crunch_1', .2); } return; }
+      if (s.stations[h.at].jobs.length >= C.slots(s, h.at)) { if (C.stir(s, h.at)) { S.burst(h.x, h.y, 'spark', 4); SND.play(h.at === 'pot' ? 'pot' : h.at === 'oven' ? 'oven' : 'chop', .25); } return; }
       return open('station', h.at);
     }
     if (h.type === 'lamp') { if (h.slot === 'hearth' && s.decor.hearth === 'player_jukebox_on') return open('music'); return lampSwitch(h.slot, h.x, h.y); }
@@ -250,7 +277,7 @@
     if (h.type === 'frame') return window.COLORING.open(API);
     if (h.type === 'decor') { shopTab = 'decor'; open('shop'); }
   }
-  function lampSwitch(slot, x, y) { if (s.dark[slot]) delete s.dark[slot]; else s.dark[slot] = 1; SND.note([s.dark[slot] ? 392 : 587], .12); if (!s.dark[slot]) S.burst(x, y, 'spark', 4); save(); }
+  function lampSwitch(slot, x, y) { if (s.dark[slot]) delete s.dark[slot]; else s.dark[slot] = 1; SND.play(s.dark[slot] ? 'ui_switch_off' : 'ui_switch_on', .25); if (!s.dark[slot]) S.burst(x, y, 'spark', 4); syncAmb(); save(); }
   VIEW.counter = () => { const ds = keys(D.DISHES).filter(d => s.stock[d] > 0); return ['On the counter', ds.length ? '<div class="grid">' + ds.map(d => `<div class="card">${ic('dish_' + d, 2)}<b>${D.DISHES[d].name}</b><span>${s.stock[d]} portions</span></div>`).join('') + '</div>' : '<p>Nothing is ready yet. Cook something in the kitchen.</p>']; };
   const cv = $('#scene');
   cv.addEventListener('pointerdown', e => { SND.unlock(); const [x, y] = at(e); if (S.place === 'room') return RS.down(e, x, y); const h = S.places[S.place].hit(x, y); drag = { mode: '', done: {} }; if (!h) return; if (h.type === 'plot') { drag.done[h.i] = 1; drag.mode = plot(h.i, true); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone */ } } else tapScene(h); });
@@ -258,10 +285,10 @@
   for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { drag = null; if (S.place === 'room') RS.up(e, ...at(e)); });
   cv.addEventListener('contextmenu', e => e.preventDefault());
 
-  $('#goal').addEventListener('click', () => { const g = C.goal(s), c = C.claimGoal(s); if (c) { SND.note([523, 784, 1046]); toast('Goal done, +' + c, 'i_clover'); save(); return; } if (!g) return; if (g.stat === 'furnBought') { shopTab = 'room'; goTo('room'); open('shop'); } else if (g.place) goTo(g.place); else if (g.sheet === 'coloring') window.COLORING.open(API); else if (g.sheet === 'orders') open('orders'); else { shopTab = g.sheet; open('shop'); } });
+  $('#goal').addEventListener('click', () => { const g = C.goal(s), c = C.claimGoal(s); if (c) { SND.play('goal', .4); toast('Goal done, +' + c, 'i_clover'); save(); return; } if (!g) return; if (g.stat === 'furnBought') { shopTab = 'room'; goTo('room'); open('shop'); } else if (g.place) goTo(g.place); else if (g.sheet === 'coloring') window.COLORING.open(API); else if (g.sheet === 'orders') open('orders'); else { shopTab = g.sheet; open('shop'); } });
   $('#levelBtn').addEventListener('click', () => open('guests')); $('#ordersBtn').addEventListener('click', () => open('orders')); $('#menuBtn').addEventListener('click', () => open('menu')); $('#note').addEventListener('click', () => open('music')); $('#wait').addEventListener('click', () => open('arrivals')); $('#rush').addEventListener('click', () => open('rush'));
   $('#nav').innerHTML = NAV.map(n => `<button data-p="${n[0]}">${ic(n[2], 2)}${n[1]}</button>`).join('');
-  $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; SND.unlock(); const p = b.dataset.p; SND.play('pop', .2); if (S.places[p]) goTo(p); else open(p); });
+  $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; SND.unlock(); const p = b.dataset.p; SND.play('ui_tab', .2); if (S.places[p]) goTo(p); else open(p); });
   $('#hudStar').outerHTML = ic('i_star', 2); $('#hudCoin').outerHTML = ic('i_clover', 2); $('#menuBtn').innerHTML = ic('i_gear', 2); $('#ordersBtn').innerHTML = ic('i_order_scroll', 2); $('#sheet .close').innerHTML = ic('i_x_close', 2);
 
   // ---- events from the rules ----
@@ -269,14 +296,15 @@
   function events(list) {
     for (const e of list) {
       const inB = S.place === 'bistro' && $('#full').hidden, xy = e.table != null ? S.places.bistro.spot(e.table) : null;
-      if (e.type === 'pay' && inB) { float(xy[0], xy[1], ic('i_clover', 1.5) + '+' + e.coins + (e.quick ? ' quick!' : '')); S.burst(xy[0], xy[1], e.fav ? 'heart' : 'coin', e.fav ? 9 : 6); SND.note([880, 1175], .14); }
-      if (e.type === 'serve' && inB) { SND.play('crunch_1', .35); S.burst(xy[0], xy[1], 'heart', 4); }
-      if (e.type === 'order' && inB) SND.play('chirp', .15);
-      if (e.type === 'rush') { rushPick = 0; queue.unshift(['rushEnd', e]); if (e.stars) SND.wheek(); buzz(40); }
-      if (e.type === 'gaveup' && inB) float(xy[0], xy[1], 'Next time!', 'r');
-      if (e.type === 'arrive') { SND.wheek(); toast(D.STAFF[e.who].name + ' is at the door and would like to stay', 'i_pig_head'); }
+      if (e.type === 'enter' && inB) SND.play('door_bell', .25);
+      if (e.type === 'pay' && inB) { float(xy[0], xy[1], ic('i_clover', 1.5) + '+' + e.coins + (e.quick ? ' quick!' : '')); S.burst(xy[0], xy[1], e.fav ? 'heart' : 'coin', e.fav ? 9 : 6); SND.play('coin', .35); if (e.fav) SND.play('guest_happy', .3); }
+      if (e.type === 'serve' && inB) { SND.play('serve', .4); setTimeout(() => SND.play('crunch', .25), 400); S.burst(xy[0], xy[1], 'heart', 4); }
+      if (e.type === 'order' && inB) SND.play('order', .15);
+      if (e.type === 'rush') { rushPick = 0; queue.unshift(['rushEnd', e]); if (e.stars) SND.play('goal', .4); buzz(40); }
+      if (e.type === 'gaveup' && inB) { float(xy[0], xy[1], 'Next time!', 'r'); SND.play('guest_leaves', .2); }
+      if (e.type === 'arrive') { SND.pig(e.who, 'hello', .35); toast(D.STAFF[e.who].name + ' is at the door and would like to stay', 'i_pig_head'); }
       if (e.type === 'level') queue.push(['level', e.level]);
-      if (e.type === 'wish') { SND.note([659, 784, 988, 1319]); toast(`${D.STAFF[e.who].name}'s wish came true, +${e.coins}`, 'i_heart'); RS.react(e.who, 'happy'); }
+      if (e.type === 'wish') { SND.play('goal', .4); SND.pig(e.who, 'happy', .3); toast(`${D.STAFF[e.who].name}'s wish came true, +${e.coins}`, 'i_heart'); RS.react(e.who, 'happy'); }
       if (e.type === 'bond') toast(`${D.STAFF[e.who].name}: heart ${e.hearts}. A gift for the room: ${D.FURNITURE[e.item].name}`, 'i_gift');
       if (e.type === 'offline') queue.push(['away', e.coins]);
       if (e.type === 'friend') toast(`${D.GUESTS[e.guest].name}: heart ${e.hearts}, gift +${e.coins}`, 'i_heart');
@@ -294,17 +322,20 @@
   const API = { under, music(p) { if (C.players(s).includes(p)) s.music.player = p; SND.apply(); open('music'); }, arrivals: () => open('arrivals'), pet, stars, pigEl, goTo, shop(cat) { shopTab = 'room'; if (cat) roomTab = cat; open('shop'); }, visit: id => open('pig', id), coloring: () => window.COLORING.open(API), finish, float, refresh() { if (sheet && !pressing) paint(); }, get s() { return s; }, save, toast, ic, coin, frame, snd: SND, dayKey, full(on) { $('#full').hidden = !on; if (!on) { $('#full').textContent = ''; shown = ''; } return $('#full'); }, events: e => pend.push(...e) };
 
   // ---- loop ----
-  let tDay = 9, wx = '';
+  let tDay = 9, wx = '', wasRipe = 0, wasReady = 0;
   function daily(dt) {
     tDay += dt; if (tDay < 1) return; tDay = 0; C.newDay(s, dayKey());
-    const l = C.trophies(s); if (l.length) { SND.note([523, 784, 1046]); toast(l.length > 1 ? l.length + ' new trophies, +' + l.reduce((n, k) => n + D.TROPHIES[k][4], 0) : `Trophy: ${D.TROPHIES[l[0]][0]}, +${D.TROPHIES[l[0]][4]}`, 'i_trophy'); }
+    const now = Date.now(), l = C.trophies(s); if (l.length) { SND.play('trophy', .45); toast(l.length > 1 ? l.length + ' new trophies, +' + l.reduce((n, k) => n + D.TROPHIES[k][4], 0) : `Trophy: ${D.TROPHIES[l[0]][0]}, +${D.TROPHIES[l[0]][4]}`, 'i_trophy'); }
     const w = S.weather.type; if (wx && w !== wx && S.place === 'garden' && !sheet) toast(w === 'rain' ? 'It starts to rain' : w === 'overcast' ? 'Clouds are coming' : 'The sun is out again', w === 'rain' ? 'i_weather_rain' : w === 'overcast' ? 'i_weather_cloudy' : 'i_star'); wx = w;
+    const nRipe = s.plots.filter(p => p.crop && C.growth(p, now) >= 1).length; if (nRipe > 0 && wasRipe === 0 && S.place === 'garden') SND.play('ripe', .15); wasRipe = nRipe;
+    const nReady = keys(s.stations).reduce((a, k) => a + s.stations[k].jobs.filter(j => C.jobProgress(j, now) >= 1).length, 0); if (nReady > wasReady) SND.play('ready', .3); wasReady = nReady;
+    syncAmb();
   }
   let last = 0, tSave = 0, tSheet = 0;
   function tick(ms) {
     requestAnimationFrame(tick); const dt = Math.min(.1, (ms - last) / 1000 || 0); last = ms; const now = Date.now(); s.quiet = ms - touched > D.QUIET.after * 1000;
     const ev = C.tick(s, now).concat(pend); pend = []; events(ev); daily(dt);
-    if ($('#full').hidden) { S.render(s, now, dt); window.WALKERS.tick(s, dt); RS.tick(s, dt); hud(); if (S.place === 'garden') seeds(); if (!sheet && queue.length && !s.rush.on) { const q = queue.shift(); SND.note([523, 659, 784, 1046]); open(q[0], q[1]); } }
+    if ($('#full').hidden) { S.render(s, now, dt); window.WALKERS.tick(s, dt); RS.tick(s, dt); hud(); if (S.place === 'garden') seeds(); if (!sheet && queue.length && !s.rush.on) { const q = queue.shift(); if (q[0] === 'level') { SND.play('level_up', .5); SND.duck(); } else SND.play('goal', .4); open(q[0], q[1]); } }
     tSheet += dt; if (sheet && tSheet > .5) { tSheet = 0; if ((sheet.name === 'station' || sheet.name === 'orders' || sheet.name === 'rush') && !pressing) paint(); }
     if (tSheet === 0 || !sheet) document.querySelectorAll('.until').forEach(e => { const t = left(e.dataset.pig, e.dataset.short); if (e.textContent !== t) e.textContent = t; }); if (sheet && sheet.name === 'music') musicBar();
     tSave += dt; if (tSave > 5) { tSave = 0; save(); }

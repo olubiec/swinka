@@ -69,14 +69,15 @@
   }
 
   // ---- playing ----
-  let k = null, tune = null, start = 0, next = 0, timer = 0, el = null, ac = null, s = null, sig = '', rest = 0;
+  let k = null, tune = null, start = 0, next = 0, timer = 0, el = null, ac = null, s = null, sig = '', rest = 0, duckMul = 1, duckTimer = 0;
   const song = id => D.RECORDS[id].file ? { id, sr: id.slice(0, 2), bpm: D.RECORDS[id].bpm, file: D.RECORDS[id].file } : compose(id);
   function silence() { clearInterval(timer); timer = 0; if (el) el.pause(); if (k) { const old = k; old.stop.forEach(n => { try { n.stop(); } catch (_) { /* already stopped */ } }); old.out.gain.setTargetAtTime(0, ac.currentTime, .03); setTimeout(() => old.out.disconnect(), 250); k = null; } M.playing = false; }
   function play(id, from) {
-    silence(); tune = song(id); k = rig(ac, s.music.player, s.music.vol); M.playing = true;
+    silence(); tune = song(id); k = rig(ac, s.music.player, s.music.vol * duckMul); M.playing = true;
     if (tune.file) {
-      if (!el) { el = new Audio(tune.file); el.addEventListener('ended', ended); try { el.node = ac.createMediaElementSource(el); } catch (e) { console.warn('music goes straight to the speaker', e); } }
-      if (el.node) { el.node.disconnect(); el.node.connect(k.bus); } else el.volume = s.music.vol * .4; if (from != null) el.currentTime = from; el.play().catch(() => { sig = ''; }); return; // blocked by the browser: the next touch tries again
+      if (!el) { el = new Audio(tune.file); el._file = tune.file; el.addEventListener('ended', ended); try { el.node = ac.createMediaElementSource(el); } catch (e) { console.warn('music goes straight to the speaker', e); } }
+      else if (el._file !== tune.file) { el.src = tune.file; el._file = tune.file; }
+      if (el.node) { el.node.disconnect(); el.node.connect(k.bus); } else el.volume = s.music.vol * .4 * duckMul; if (from != null) el.currentTime = from; el.play().catch(() => { sig = ''; }); return; // blocked by the browser: the next touch tries again
     }
     const h = 30 / tune.bpm; next = Math.ceil((from || 0) / h); start = ac.currentTime + .08 - next * h; pump(); timer = setInterval(pump, 120);
   }
@@ -85,11 +86,22 @@
     while (start + next * h < ac.currentTime + .5) { if (next >= tune.bars * 8) { clearInterval(timer); timer = 0; const was = tune; setTimeout(() => { if (tune === was) ended(); }, 1800); return; } step(k, tune, next, Math.max(ac.currentTime, start + next * h)); next++; }
   }
   function ended() { if (!M.playing) return; const id = s.music.repeat ? s.music.rec : C.nextRecord(s, 1); s.music.rec = id; sig = ''; M.sync(ac, s, true); M.onChange(); }
+  M.duck = (db = 4, sec = 1.5) => {
+    duckMul = Math.pow(10, -db / 20);
+    if (k && s) k.loud(s.music.vol * duckMul);
+    if (el && !el.node && s) el.volume = s.music.vol * .4 * duckMul;
+    clearTimeout(duckTimer);
+    duckTimer = setTimeout(() => {
+      duckMul = 1;
+      if (k && s) k.loud(s.music.vol);
+      if (el && !el.node && s) el.volume = s.music.vol * .4;
+    }, sec * 1000);
+  };
   M.at = () => { if (!tune) return [0, 1]; const len = tune.file ? el && el.duration || 266 : tune.dur; return [Math.min(len, Math.max(0, !M.playing ? rest : tune.file ? el.currentTime : ac.currentTime - start)), len]; };
   // Called after every change: starts, stops or swaps the tune so that it matches the save.
   M.sync = (ctx, state, again) => {
     ac = ctx; s = state; if (!ac || !s) return; const on = s.settings.music && !document.hidden, now = [on, s.music.rec, s.music.player].join();
-    if (k) { k.loud(s.music.vol); if (el && !el.node) el.volume = s.music.vol * .4; } if (now === sig && !again) return;
+    if (k) { k.loud(s.music.vol * duckMul); if (el && !el.node) el.volume = s.music.vol * .4 * duckMul; } if (now === sig && !again) return;
     const at = tune && tune.id === s.music.rec && !again ? M.at()[0] : 0; sig = now; if (on) play(s.music.rec, at); else { silence(); rest = at; }
   };
   // Where the music is: beats since the start and how the pigs dance to it.

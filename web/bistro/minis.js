@@ -5,11 +5,11 @@
   const quit = () => { const b = api.full(false); api.save(); return b; };
   const head = t => `<div class="top"><button class="sq" data-a="back" aria-label="Back">${api.ic('i_back_arrow', 2)}</button><h2>${t}</h2><b id="mTime" style="color:#fbf0d9;min-width:44px;text-align:center;font-size:19px"></b></div>`;
   function result(game, score, line, again) {
-    const r = C.miniReward(api.s, game, score, api.dayKey()), o = document.createElement('div'); api.save(); api.snd.note([523, 659, 784]);
+    const r = C.miniReward(api.s, game, score, api.dayKey()), o = document.createElement('div'); api.save(); api.snd.play('game_end', .45);
     o.className = 'over'; o.innerHTML = `<h2>${line}</h2><p>Score ${score}${r.best ? ', your best so far' : ''}</p><div class="big">${api.ic('i_clover', 2)} +${r.coins}</div>${r.full ? '' : '<p>Full rewards return tomorrow</p>'}<div class="row" style="width:240px"><button class="btn plain" data-a="back">Back</button><button class="btn gold" data-a="again">Again</button></div>`;
     document.getElementById('full').append(o); o.querySelector('[data-a=again]').onclick = e => { e.stopPropagation(); again(); };
   }
-  X.open = (k, a) => { api = a; (k === 'catch' ? katch : memory)(); };
+  X.open = (k, a) => { api = a; api.snd.play('game_start', .35); (k === 'catch' ? katch : memory)(); };
 
   function katch() {
     const box = api.full(true); let dead = false;
@@ -26,7 +26,7 @@
       if (next <= 0 && t < LEN - 2) { next = Math.max(.34, .85 - t * .012) * (.8 + Math.random() * .4); const bad = Math.random() < .2 + t * .002, gold = !bad && Math.random() < .07; items.push({ x: 14 + Math.random() * (W - 28), y: -16, v: 62 + t * 1.9 + Math.random() * 22, n: bad ? 'i_onion' : gold ? 'i_star' : 'i_' + good[Math.floor(Math.random() * good.length)], bad, gold, r: Math.random() * 6 }); }
       const d = tx - x, v = (stun ? 60 : 260) * dt; if (Math.abs(d) > 1) { x += Math.sign(d) * Math.min(Math.abs(d), v); if (Math.abs(d) > 3) left = d < 0; }
       const fy = H - 26;
-      for (const i of items) { i.y += i.v * dt; if (!i.hit && i.y > fy - 50 && i.y < fy - 26 && Math.abs(i.x - x) < 25) { i.hit = 1; if (i.bad) { combo = 0; stun = 1; score = Math.max(0, score - 3); pops.push([i.x, i.y, '-3', 0, '#f7c0ae']); api.snd.play('pop', .5); } else { combo++; const p = (i.gold ? 5 : 1) + (combo >= 10 ? 1 : 0); score += p; pops.push([i.x, i.y, '+' + p, 0, i.gold ? '#ffd166' : '#fbf0d9']); api.snd.play('crunch_' + (1 + combo % 2), .3); } } else if (!i.hit && i.y > H + 10) { i.hit = 1; if (!i.bad) combo = 0; } }
+      for (const i of items) { i.y += i.v * dt; if (!i.hit && i.y > fy - 50 && i.y < fy - 26 && Math.abs(i.x - x) < 25) { i.hit = 1; if (i.bad) { combo = 0; stun = 1; score = Math.max(0, score - 3); pops.push([i.x, i.y, '-3', 0, '#f7c0ae']); api.snd.play('game_miss', .3); } else { combo++; const p = (i.gold ? 5 : 1) + (combo >= 10 ? 1 : 0); score += p; pops.push([i.x, i.y, '+' + p, 0, i.gold ? '#ffd166' : '#fbf0d9']); api.snd.play('game_catch', .35); } } else if (!i.hit && i.y > H + 10) { i.hit = 1; if (!i.bad) combo = 0; } }
       for (let i = items.length; i--;) if (items[i].hit) items.splice(i, 1);
       g.fillStyle = '#b9c9c4'; g.fillRect(0, 0, W, H); const ox = Math.round((W - 256) / 2); g.drawImage(bg, 0, 1, 256, 1, ox, 0, 256, hz); g.drawImage(bg, ox, hz - 52); for (let y = hz + 92, q = 0; y < H; y += 74, q++) { g.save(); if (q % 2) g.drawImage(bg, 0, 70, 256, 74, ox, y, 256, 74); else { g.translate(0, y + 74); g.scale(1, -1); g.drawImage(bg, 0, 70, 256, 74, ox, 0, 256, 74); } g.restore(); }
       const mv = Math.abs(d) > 3, f = Math.floor(t * (mv ? 14 : 8)) % (mv ? 8 : 16), row = mv ? 1 : 0;
@@ -47,9 +47,9 @@
     box.onclick = e => {
       if (e.target.closest('[data-a=back]')) { box.onclick = null; return quit(); }
       const b = e.target.closest('.mem button'); if (!b || busy || b.classList.contains('up') || b.classList.contains('ok')) return; api.snd.unlock();
-      const i = +b.dataset.i; b.classList.add('up'); b.innerHTML = api.ic('dish_' + cards[i], 2); b.setAttribute('aria-label', D.DISHES[cards[i]].name); api.snd.play('pop', .3); up.push(i); if (up.length < 2) return;
+      const i = +b.dataset.i; b.classList.add('up'); b.innerHTML = api.ic('dish_' + cards[i], 2); b.setAttribute('aria-label', D.DISHES[cards[i]].name); api.snd.play('card_flip', .3); up.push(i); if (up.length < 2) return;
       count.textContent = ++tries; const [p, q] = up; up = [];
-      if (cards[p] === cards[q]) { for (const n of [p, q]) { el[n].classList.remove('up'); el[n].classList.add('ok'); } api.snd.note([659, 880]); if (++found === 8) setTimeout(() => { if (box.querySelector('.mem')) result('memory', Math.max(8, 44 - tries), `All pairs in ${tries} tries`, memory); }, 500); }
+      if (cards[p] === cards[q]) { for (const n of [p, q]) { el[n].classList.remove('up'); el[n].classList.add('ok'); } api.snd.play('card_pair', .35); if (++found === 8) setTimeout(() => { if (box.querySelector('.mem')) result('memory', Math.max(8, 44 - tries), `All pairs in ${tries} tries`, memory); }, 500); }
       else { busy = true; setTimeout(() => { for (const n of [p, q]) { el[n].classList.remove('up'); el[n].innerHTML = back; el[n].setAttribute('aria-label', 'Card ' + (n + 1)); } busy = false; }, 750); }
     };
   }

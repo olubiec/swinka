@@ -91,15 +91,15 @@
     function put(list) {
       const n = list.filter(i => i >= 0 && !done[i] && cells[i] === col); if (!n.length) return 0;
       n.forEach(i => { done[i] = 1; }); left[col] -= n.length; dirty = true;
-      api.snd.note([[523, 587, 659, 784, 880][streak++ % 5]], .07); if (navigator.vibrate) navigator.vibrate(6);
+      api.snd.note([[523, 587, 659, 784, 880][streak++ % 5]], .07); api.snd.play('gem', .12); if (navigator.vibrate) navigator.vibrate(6);
       marks();
-      if (!left[col]) { store(); api.save(); if (left.every(v => !v)) finish(); else { api.snd.note([784, 1046]); let c = col; while (!left[c]) c = (c + 1) % left.length; pick(c); } }
+      if (!left[col]) { store(); api.save(); if (left.every(v => !v)) finish(); else { api.snd.play('gem_colour', .35); let c = col; while (!left[c]) c = (c + 1) % left.length; pick(c); } }
       return n.length;
     }
     function region(i) { const seen = new Set([i]), out = [], q = [i]; while (q.length) { const c = q.pop(); out.push(c); const x = c % W; for (const n of [x ? c - 1 : -1, x < W - 1 ? c + 1 : -1, c - W, c + W]) if (n >= 0 && n < cells.length && !seen.has(n) && cells[n] === cells[i] && !done[n]) { seen.add(n); q.push(n); } } return out; }
     const around = (x, y) => { const r = tool === 'three' ? 1 : 0, out = []; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (x + i >= 0 && x + i < W && y + j >= 0 && y + j < H) out.push((y + j) * W + x + i); return out; };
     const finish = () => {
-      art.done = true; art.b = ''; const c = api.finish(p.id, p.set); api.snd.note([523, 659, 784, 1046, 1319]); api.save(); whole(); marks();
+      art.done = true; art.b = ''; const c = api.finish(p.id, p.set); api.snd.play('gem_picture', .5); api.save(); whole(); marks();
       const o = document.createElement('div'); o.className = 'over'; o.innerHTML = `<div class="thumb" style="width:min(70vw,280px)"></div><h2>${p.name} is finished</h2><p>It hangs in the bistro now. +${c}</p><button class="btn gold">Lovely</button>`; o.querySelector('.thumb').append(X.image(p)); setTimeout(() => { if (alive) box.append(o); }, 900); o.querySelector('button').onclick = e => { e.stopPropagation(); o.remove(); };
     };
 
