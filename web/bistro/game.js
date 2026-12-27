@@ -1,0 +1,187 @@
+// Screens, touch and the main loop.
+(function () {
+  'use strict';
+  const D = window.DATA, C = window.CORE, S = window.SCENE, A = window.ATLAS, SND = window.SOUND;
+  const $ = q => document.querySelector(q), KEY = 'cuy-bistro-1', keys = Object.keys;
+  let s, sheet = null, seen = {}, warned = {};
+
+  const ic = (n, k, frames) => { const a = A.s[n]; if (!a) return ''; k = k || 2; return `<i class="px" style="width:${a[2] / (frames || 1) * k}px;height:${a[3] * k}px;background-size:${A.w * k}px ${A.h * k}px;background-position:${-a[0] * k}px ${-a[1] * k}px"></i>`; };
+  const coin = n => `${ic('i_clover', 1.25)}${fmt(n)}`;
+  const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e5 ? Math.floor(n / 1e3) + 'k' : String(Math.floor(n));
+  const toast = (t, icon) => { const e = document.createElement('div'); e.className = 'toast'; e.innerHTML = (icon ? ic(icon, 1.5) : '') + `<span>${t}</span>`; const b = $('#toasts'); while (b.children.length > 1) b.firstChild.remove(); b.append(e); setTimeout(() => e.remove(), 2800); };
+  const float = (x, y, html, cls) => { const e = document.createElement('div'); e.className = 'fl ' + (cls || ''); e.style.left = Math.max(46, Math.min(innerWidth - 46, x * S.k)) + 'px'; e.style.top = y * S.k + 'px'; e.innerHTML = html; $('#floats').append(e); setTimeout(() => e.remove(), 1200); };
+  const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+
+  let saveOk = true;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { if (saveOk) { saveOk = false; toast('This browser cannot save the game'); } } };
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+
+  // ---- top bar, goal, navigation ----
+  const NAV = [['garden', 'Garden', 'i_place_garden'], ['kitchen', 'Kitchen', 'i_flame'], ['bistro', 'Bistro', 'i_place_house'], ['shop', 'Shop', 'i_shop'], ['fun', 'Fun', 'i_palette']];
+  let shown = '';
+  function hud() {
+    const g = C.goal(s), done = C.goalDone(s), now = Date.now();
+    const kDot = keys(s.stations).some(a => s.stations[a].jobs.some(j => C.jobProgress(j, now) >= 1)), gDot = s.plots.some(p => p.crop && C.growth(p, now) >= 1), bDot = s.tables.some(t => t.phase === 'wait' && s.stock[t.dish] > 0);
+    const sig = [s.coins, s.level, Math.floor(s.xp), s.goal, g && Math.min(g.n, s.stats[g.stat] || 0), kDot, gDot, bDot, S.place, C.orderReady(s), !!s.order].join();
+    if (sig === shown) return; shown = sig;
+    $('#hudLevel').textContent = s.level; $('#hudXp').style.width = Math.min(100, s.xp / C.xpNeed(s.level) * 100) + '%'; $('#hudCoins').textContent = fmt(s.coins);
+    $('#ordersBtn').hidden = !s.order; $('#ordersBtn').classList.toggle('dot', C.orderReady(s));
+    const b = $('#goal'); b.hidden = !g; if (g) { b.className = done ? 'done' : ''; b.innerHTML = ic(done ? 'i_gift' : 'i_star', 1.5) + `<span>${g.text}</span><small>${done ? 'Collect +' + g.coins : Math.min(g.n, s.stats[g.stat] || 0) + '/' + g.n}</small>`; }
+    const dots = { garden: gDot, kitchen: kDot, bistro: bDot };
+    document.querySelectorAll('#nav button').forEach(e => { e.classList.toggle('on', e.dataset.p === S.place); e.classList.toggle('dot', !!dots[e.dataset.p] && S.place !== e.dataset.p); });
+  }
+  function goTo(p) { S.place = p; S.fx = []; $('#floats').textContent = ''; $('#seeds').hidden = p !== 'garden'; if (p === 'garden') seeds(); S.bottom = Math.ceil((66 + (p === 'garden' ? 74 : 0) + safeB()) / S.k); shown = ''; hud(); }
+  const safeB = () => parseFloat(getComputedStyle($('#nav')).paddingBottom) || 0;
+  let seedSig = '';
+  function seeds() {
+    const sig = s.seed + s.level + JSON.stringify(s.veg); if (sig === seedSig) return; seedSig = sig;
+    const box = $('#seeds'), x = box.scrollLeft, next = keys(D.CROPS).find(c => D.CROPS[c].level > s.level);
+    box.innerHTML = C.crops(s).map(c => `<button data-c="${c}" class="${c === s.seed ? 'on' : ''}" aria-label="Plant ${D.CROPS[c].name}">${ic('i_' + c, 1.75)}<span>${D.CROPS[c].name}</span><sup>${s.veg[c] || 0}</sup></button>`).join('') + (next ? `<button disabled style="opacity:.6">${ic('i_padlock', 1.75)}<span>Level ${D.CROPS[next].level}</span></button>` : '');
+    box.scrollLeft = x;
+  }
+  $('#seeds').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { s.seed = b.dataset.c; SND.play('pop', .3); seeds(); } });
+
+  // ---- sheets ----
+  const VIEW = {};
+  const open = (name, arg) => { sheet = { name, arg }; $('#sheet').hidden = false; paint(true); };
+  const close = () => { sheet = null; $('#sheet').hidden = true; save(); };
+  function paint(top) { if (!sheet) return; const v = VIEW[sheet.name](sheet.arg), b = $('#sheet .body'), y = b.scrollTop; $('#sheet h2').textContent = v[0]; b.innerHTML = v[1]; b.scrollTop = top ? 0 : y; b.querySelectorAll('.tabs').forEach(t => { const on = t.querySelector('.on'); if (on) t.scrollLeft = on.offsetLeft - t.offsetLeft - 60; }); b.querySelectorAll('canvas.pig').forEach(c => S.pigCanvas(c.dataset.pig, c, c.dataset.anim)); }
+  const btn = (act, html, off, cls) => `<button class="btn ${cls || ''}" data-act="${act}" ${off ? 'disabled' : ''}>${html}</button>`;
+  const pigEl = (id, anim) => `<canvas class="pig" width="64" height="64" data-pig="${id}" data-anim="${anim || 'idle'}"></canvas>`;
+
+  VIEW.station = at => {
+    const st = s.stations[at], cost = D.UPGRADE_COST[st.lv - 1], now = Date.now();
+    const list = keys(D.DISHES).filter(d => D.DISHES[d].at === at), known = list.filter(d => D.DISHES[d].level <= s.level).reverse(), next = list.find(d => D.DISHES[d].level > s.level);
+    const why = { busy: 'Busy', full: 'Counter full', veg: 'Need veg' };
+    const jobs = st.jobs.map(j => { const l = Math.ceil(j.dur * (1 - C.jobProgress(j, now))); return `<span>${ic('dish_' + j.dish, 1.5)} ${l ? l + ' s' : 'ready'}</span>`; }).join('');
+    return [`${D.STATIONS[at].name}, level ${st.lv}`, `${jobs ? `<div class="need" style="margin:0 0 8px">${jobs}</div>` : ''}<div class="list">` + known.map(d => {
+      const x = D.DISHES[d], w = C.whyNot(s, d), want = s.tables.filter(t => t.phase === 'wait' && t.dish === d).length;
+      return `<div class="card">${ic('dish_' + d, 2)}<div class="t"><b>${x.name}</b><div class="need">${keys(x.need).map(v => `<span class="${(s.veg[v] || 0) < x.need[v] ? 'no' : ''}">${ic('i_' + v, 1)}${s.veg[v] || 0}/${x.need[v]}</span>`).join('')}</div><span>${want ? `<b style="display:inline;font-size:15px;color:#a1392a">${want} waiting</b>, ` : ''}${s.stock[d] || 0} ready, sells ${x.price}</span></div>${btn('cook:' + d, w ? why[w] : D.STATIONS[at].verb, !!w)}</div>`;
+    }).join('') + (next ? `<div class="card off">${ic('i_padlock', 2)}<div class="t"><b>${D.DISHES[next].name}</b><span>New recipe at level ${D.DISHES[next].level}</span></div></div>` : '') + '</div>' +
+      (cost ? btn('upgrade:' + at, `Upgrade: ${D.STATION_SLOTS[st.lv] > D.STATION_SLOTS[st.lv - 1] ? 'one more dish at once' : 'faster cooking'} ${coin(cost)}`, s.coins < cost, 'gold wide') : '')];
+  };
+  let shopTab = 'staff', decorTab = 'hearth';
+  VIEW.shop = () => {
+    const tabs = `<div class="tabs">${[['staff', 'Helpers'], ['decor', 'Decor'], ['space', 'Beds and tables']].map(t => `<button data-act="tab:${t[0]}" class="${shopTab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`;
+    if (shopTab === 'staff') return ['Shop', tabs + '<div class="list">' + keys(D.STAFF).map(id => { const p = D.STAFF[id], lv = s.staff[id] || 0, no = s.level < p.level; return `<div class="card ${no ? 'off' : ''}">${pigEl(id)}<div class="t"><b>${p.name}, ${p.job.toLowerCase()}</b><span>${p.text}${lv ? '. Level ' + lv : ''}</span></div>${no ? `<span>Level ${p.level}</span>` : lv >= 3 ? '<span>Best</span>' : btn('hire:' + id, (lv ? 'Train ' : 'Hire ') + coin(p.cost[lv]), s.coins < p.cost[lv], 'gold')}</div>`; }).join('') + '</div>'];
+    if (shopTab === 'space') { const i = C.nextPlot(s), t = s.tables.findIndex(x => !x.open); return ['Shop', tabs + '<div class="list">' + [[ic('bed', 1), 'Garden bed', i < 0 ? 'All 12 beds are yours' : `You have ${i} of 12`, 'plot', i < 0 ? null : D.PLOT_COST[i], 1], [ic(s.decor.table, 1.25), 'Table', t < 0 ? 'All 6 tables are yours' : `You have ${t} of 6`, 'table', t < 0 ? null : D.TABLE_COST[t], t < 0 ? 1 : D.TABLE_LEVEL[t]]].map(r => `<div class="card">${r[0]}<div class="t"><b>${r[1]}</b><span>${r[2]}</span></div>${r[4] == null ? '' : s.level < r[5] ? `<span>Level ${r[5]}</span>` : btn('buy:' + r[3], coin(r[4]), s.coins < r[4], 'gold')}</div>`).join('') + '</div>']; }
+    const g = D.DECOR[decorTab], fr = n => /_on$/.test(n) && A.s[n][2] >= 64 ? 4 : 1;
+    return ['Shop', tabs + `<p style="margin-bottom:8px">Charm ${C.charm(s)}: bigger tips and more guests</p><div class="tabs" style="position:static">${keys(D.DECOR).map(k => `<button data-act="decorTab:${k}" class="${k === decorTab ? 'on' : ''}">${D.DECOR[k].name}</button>`).join('')}</div><div class="grid">` + keys(g.items).map(id => { const it = g.items[id], own = !it[1] || s.owned[id], on = s.decor[decorTab] === id, a = A.s[id], swatch = a && a[2] === 16 && (decorTab === 'wallpaper' || decorTab === 'floor'); return `<div class="card ${on ? 'on' : ''}"><div class="pic">${swatch ? (ic(id, 1.5) + ic(id, 1.5) + ic(id, 1.5)).replace(/^/, '<span style="font-size:0;line-height:0">') + '</span>' : id === 'none' ? '' : ic(id, a[3] > 34 ? 1 : a[2] / fr(id) > 40 ? 1.25 : 1.5, fr(id))}</div><span>${it[0]}${it[2] ? ' +' + it[2] : ''}</span>${on ? '<b style="min-height:44px;display:grid;place-items:center">In use</b>' : btn('decor:' + id, own ? 'Use' : coin(it[1]), !own && s.coins < it[1], own ? '' : 'gold')}</div>`; }).join('') + '</div>'];
+  };
+  VIEW.fun = () => ['Fun', `<div class="fun"><button class="card" data-act="coloring">${ic('i_palette', 3)}<div class="t"><b>Colouring book</b><span>${window.PICTURES.length} pictures. A finished one hangs in the bistro.</span></div></button><button class="card" data-act="mini:catch">${ic('i_basket', 3)}<div class="t"><b>Veggie catch</b><span>Best ${s.mini.best.catch || 0}. Catch the harvest, skip the onions.</span></div></button><button class="card" data-act="mini:memory">${ic('dish_blueberry_pie', 2.3)}<div class="t"><b>Dish memory</b><span>Best ${s.mini.best.memory || 0}. Find the pairs.</span></div></button></div>`];
+  VIEW.guests = () => ['Guest book', `<p style="margin-bottom:10px">Level ${s.level}. ${Math.max(0, Math.ceil(C.xpNeed(s.level) - s.xp))} points to the next one.</p><div class="list">` + keys(D.GUESTS).map(g => { const x = D.GUESTS[g], v = s.friends[g] || 0, h = C.hearts(s, g); if (!v) return `<div class="card off">${ic('i_pig_head', 2.5)}<div class="t"><b>Not met yet</b><span>${(x.level || 1) > s.level ? 'Comes from level ' + x.level : 'Will drop in soon'}</span></div></div>`; return `<div class="card">${pigEl(g)}<div class="t"><b>${x.name}</b>${Array.from({ length: 5 }, (_, i) => ic(i < h ? 'i_heart' : 'i_heart_empty', 1)).join('')}<br><span>${x.note}</span><br><span>Favourite: ${h >= 1 ? D.DISHES[x.fav].name : 'reach one heart to learn it'}</span></div></div>`; }).join('') + '</div>'];
+  VIEW.orders = () => { const o = s.order; if (!o) return ['Party order', '<p>Party orders start at level 3.</p>']; const ok = C.orderReady(s); return ['Party order', `<div class="card">${pigEl(o.who, 'happy')}<div class="t"><b>${D.GUESTS[o.who].name} is throwing a party</b><span>Take your time, the order waits.</span></div></div><div class="list" style="margin-top:8px">${keys(o.need).map(d => `<div class="card">${ic('dish_' + d, 2)}<div class="t"><b>${D.DISHES[d].name}</b><span>${s.stock[d] || 0} of ${o.need[d]}</span></div>${(s.stock[d] || 0) >= o.need[d] ? ic('i_check', 2) : ''}</div>`).join('')}</div><div class="row" style="margin-top:12px">${btn('swap', 'Another order', false, 'plain')}${btn('deliver', 'Deliver ' + coin(o.coins), !ok, 'gold')}</div>`]; };
+  VIEW.menu = () => ['Settings', `<div class="list"><button class="card" data-act="set:music"><div class="t"><b>Music</b></div><b>${s.settings.music ? 'On' : 'Off'}</b></button><button class="card" data-act="set:sound"><div class="t"><b>Sounds</b></div><b>${s.settings.sound ? 'On' : 'Off'}</b></button><button class="card" data-act="view:help"><div class="t"><b>How to play</b></div></button><button class="card" data-act="view:backup"><div class="t"><b>Move the game to another phone</b></div></button><button class="card" data-act="view:reset"><div class="t"><b>Start again</b></div></button></div><p style="margin-top:12px;font-size:14px">Music: “Exploring Town” by Spring Spring (CC0). Font: Jersey 20 (OFL).</p>`];
+  VIEW.help = () => ['How to play', `<div class="list">${[['i_carrot', 'Garden', 'Pick a seed below, then tap or swipe over the beds. Swipe again to harvest. Seeds are free.'], ['dish_carrot_soup', 'Kitchen', 'Tap a station and choose a dish. One batch makes two portions. Tapping a station while it cooks speeds it up.'], ['i_heart', 'Bistro', 'Tap a guest when the bubble turns green. A favourite dish pays half as much again.'], ['i_pig_head', 'Helpers', 'Kuki, Glen, Ned, James and Racuch take over chores one by one.']].map(r => `<div class="card">${ic(r[0], 2)}<div class="t"><b>${r[1]}</b><span>${r[2]}</span></div></div>`).join('')}</div>`];
+  VIEW.reset = () => ['Start again?', `<p>This erases the bistro, the guest book and all your pictures on this phone.</p><div class="row" style="margin-top:14px">${btn('close', 'Keep my bistro')}${btn('erase', 'Erase everything', false, 'plain')}</div>`];
+  VIEW.backup = () => ['Move the game', `<p>Copy this code and paste it on the other phone.</p><textarea id="code" style="width:100%;height:92px;margin:8px 0;font:16px monospace;user-select:text;-webkit-user-select:text">${btoa(unescape(encodeURIComponent(JSON.stringify(s))))}</textarea><div class="row">${btn('copy', 'Copy code')}${btn('paste', 'Load pasted code', false, 'plain')}</div>`];
+  VIEW.level = l => { const nd = keys(D.DISHES).filter(d => D.DISHES[d].level === l), nc = keys(D.CROPS).filter(c => D.CROPS[c].level === l), ns = keys(D.STAFF).filter(k => D.STAFF[k].level === l); return ['Level ' + l, `<div class="center">${pigEl('cuy', 'pop')}<p>The bistro is getting famous.</p><div class="list" style="width:100%">${nd.map(d => `<div class="card">${ic('dish_' + d, 2)}<div class="t"><b>${D.DISHES[d].name}</b><span>New recipe: ${D.STATIONS[D.DISHES[d].at].name.toLowerCase()}</span></div></div>`).join('')}${nc.map(c => `<div class="card">${ic('i_' + c, 2)}<div class="t"><b>${D.CROPS[c].name}</b><span>New seed in the garden</span></div></div>`).join('')}${ns.map(k => `<div class="card">${pigEl(k)}<div class="t"><b>${D.STAFF[k].name}</b><span>Looking for a job. See Shop, Helpers.</span></div></div>`).join('')}</div>${btn('close', 'Lovely', false, 'wide')}</div>`]; };
+  VIEW.away = c => ['Welcome back', `<div class="center">${pigEl('james', 'happy')}<p>Your helpers kept the bistro open.</p><div class="big">${ic('i_clover', 2)} +${fmt(c)}</div>${btn('close', 'Thank you', false, 'wide')}</div>`];
+
+  const ACT = {
+    close, cook(d) { if (C.cook(s, d, Date.now())) { S.act.cook = { at: D.DISHES[d].at, t: S.time() }; SND.play('crunch_1', .4); if (C.whyNot(s, d) === 'busy') close(); } },
+    upgrade(a) { if (C.upgradeStation(s, a)) { SND.note([523, 659, 784]); toast('Station upgraded', 'i_upgrade_arrow'); } },
+    tab(t) { shopTab = t; paint(true); }, decorTab(t) { decorTab = t; },
+    hire(id) { const had = s.staff[id]; if (C.hire(s, id)) { SND.wheek(); toast(had ? D.STAFF[id].name + ' learned to work faster' : D.STAFF[id].name + ' joined the team', 'i_heart'); } },
+    buy(k) { if (k === 'plot' ? C.buyPlot(s) : C.buyTable(s)) { SND.note([523, 659]); toast(k === 'plot' ? 'New bed in the garden' : 'New table in the bistro', 'i_check'); } },
+    decor(id) { const n = s.owned[id]; if (C.decorate(s, decorTab, id)) { SND.play('pop', .4); if (!n) SND.note([659, 784]); } },
+    coloring() { close(); window.COLORING.open(API); }, mini(k) { close(); window.MINIS.open(k, API); },
+    swap() { C.makeOrder(s); }, deliver() { const c = C.deliver(s, pend); if (c) { SND.note([523, 659, 784, 1046]); toast('Party delivered, +' + c, 'i_gift'); close(); } },
+    set(k) { s.settings[k] = !s.settings[k]; SND.on = s.settings; SND.apply(); }, view(v) { open(v); },
+    erase() { s = C.newState(Date.now()); s.settings = { ...SND.on }; frame(); save(); close(); goTo('garden'); },
+    copy() { const t = $('#code'); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(() => toast('Copied', 'i_check')).catch(() => { t.select(); toast('Selected. Use Copy on your keyboard.'); }); return true; },
+    paste() { try { const o = JSON.parse(decodeURIComponent(escape(atob($('#code').value.trim())))); if (!o || o.v !== 1) throw 0; s = C.load(o, Date.now()); SND.on = s.settings; frame(); save(); close(); goTo('bistro'); toast('Game loaded', 'i_check'); } catch (e) { toast('That code is not complete'); } return true; }
+  };
+  $('#sheet').addEventListener('click', e => {
+    if (e.target.closest('.shade,.close')) return close();
+    const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+    const [a, x] = b.dataset.act.split(':'); if (!ACT[a](x)) paint(); shown = ''; save();
+  });
+
+  // ---- touching the scene ----
+  const at = e => { const r = $('#scene').getBoundingClientRect(); return [(e.clientX - r.left) / S.k, (e.clientY - r.top) / S.k]; };
+  let drag = null;
+  function plot(i, tap) {
+    const now = Date.now(), p = s.plots[i], L = S.places.garden.layout()[i];
+    if (!p.open) { if (tap && i === C.nextPlot(s)) { if (C.buyPlot(s)) { SND.note([523, 659]); S.burst(L.cx, L.y + 12, 'dirt', 12); toast('New bed in the garden', 'i_check'); } else toast('A new bed costs ' + D.PLOT_COST[i], 'i_clover'); } return ''; }
+    if (!p.crop) { if (drag && drag.mode === 'cut') return ''; if (C.plant(s, i, s.seed, now)) { S.burst(L.cx, L.y + 14, 'dirt', 8); SND.play('pop', .3); return 'plant'; } return ''; }
+    if (drag && drag.mode === 'plant') return '';
+    const c = C.harvest(s, i, now); if (c) { S.burst(L.cx, L.y + 10, 'spark', 10); SND.play('crunch_2', .4); float(L.cx, L.y, `+${D.CROP_YIELD} ${ic('i_' + c, 1.25)}`, 'g'); seeds(); return 'cut'; }
+    if (tap) float(L.cx, L.y, Math.ceil(D.CROPS[p.crop].time * (1 - C.growth(p, now))) + ' s', 'g'); return '';
+  }
+  function tapScene(h) {
+    const now = Date.now();
+    if (h.type === 'station') {
+      if (!C.stationOpen(s, h.at)) return toast(`${D.STATIONS[h.at].name} opens at level ${D.STATIONS[h.at].level}`, 'i_padlock');
+      const got = C.collect(s, h.at, now, pend);
+      if (got.length) { SND.note([659, 880]); S.burst(h.x, h.y, 'spark', 12); got.forEach((d, i) => float(h.x + i * 26 - (got.length - 1) * 13, h.y, `+${D.PORTIONS} ${ic('dish_' + d, 1.25)}`)); return; }
+      if (s.stations[h.at].jobs.length >= C.slots(s, h.at)) { if (C.stir(s, h.at)) { S.burst(h.x, h.y, 'spark', 4); SND.play('crunch_1', .2); } return; }
+      return open('station', h.at);
+    }
+    if (h.type === 'table') {
+      const t = s.tables[h.i];
+      if (!t.open) { if (s.tables.findIndex(x => !x.open) !== h.i) return; if (C.buyTable(s)) { SND.note([523, 659]); toast('New table in the bistro', 'i_check'); } else toast(s.level < D.TABLE_LEVEL[h.i] ? 'Next table at level ' + D.TABLE_LEVEL[h.i] : 'A table costs ' + D.TABLE_COST[h.i], 'i_clover'); return; }
+      if (t.phase === 'wait') { if (C.serve(s, h.i, pend)) return; const d = D.DISHES[t.dish]; toast(C.pending(s, t.dish) ? d.name + ' is being made' : `${D.GUESTS[t.guest].name} would like ${d.name}. Tap Kitchen.`, 'dish_' + t.dish); return; }
+      if (t.phase !== 'empty') { SND.wheek(); S.burst(h.x, h.y, 'heart', 3); }
+      return;
+    }
+    if (h.type === 'counter') return open('counter');
+    if (h.type === 'frame') return window.COLORING.open(API);
+    if (h.type === 'decor') { shopTab = 'decor'; open('shop'); }
+  }
+  VIEW.counter = () => { const ds = keys(D.DISHES).filter(d => s.stock[d] > 0); return ['On the counter', ds.length ? '<div class="grid">' + ds.map(d => `<div class="card">${ic('dish_' + d, 2)}<b>${D.DISHES[d].name}</b><span>${s.stock[d]} portions</span></div>`).join('') + '</div>' : '<p>Nothing is ready yet. Cook something in the kitchen.</p>']; };
+  const cv = $('#scene');
+  cv.addEventListener('pointerdown', e => { SND.unlock(); const [x, y] = at(e), h = S.places[S.place].hit(x, y); drag = { mode: '', done: {} }; if (!h) return; if (h.type === 'plot') { drag.done[h.i] = 1; drag.mode = plot(h.i, true); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone */ } } else tapScene(h); });
+  cv.addEventListener('pointermove', e => { if (!drag || S.place !== 'garden') return; const [x, y] = at(e), h = S.places.garden.hit(x, y); if (h && h.type === 'plot' && !drag.done[h.i]) { drag.done[h.i] = 1; const m = plot(h.i, false); drag.mode = drag.mode || m; } });
+  for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { drag = null; });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+
+  $('#goal').addEventListener('click', () => { const g = C.goal(s), c = C.claimGoal(s); if (c) { SND.note([523, 784, 1046]); toast('Goal done, +' + c, 'i_clover'); save(); return; } if (!g) return; if (g.place) goTo(g.place); else if (g.sheet === 'coloring') window.COLORING.open(API); else if (g.sheet === 'orders') open('orders'); else { shopTab = g.sheet; open('shop'); } });
+  $('#levelBtn').addEventListener('click', () => open('guests')); $('#ordersBtn').addEventListener('click', () => open('orders')); $('#menuBtn').addEventListener('click', () => open('menu'));
+  $('#nav').innerHTML = NAV.map(n => `<button data-p="${n[0]}">${ic(n[2], 1.6)}${n[1]}</button>`).join('');
+  $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; SND.unlock(); const p = b.dataset.p; SND.play('pop', .2); if (S.places[p]) goTo(p); else open(p); });
+  $('#hudStar').outerHTML = ic('i_star', 1.6); $('#hudCoin').outerHTML = ic('i_clover', 1.6); $('#menuBtn').innerHTML = ic('i_gear', 1.6); $('#ordersBtn').innerHTML = ic('i_order_scroll', 1.6); $('#sheet .close').innerHTML = ic('i_x_close', 1.6);
+
+  // ---- events from the rules ----
+  let pend = []; const queue = [];
+  function events(list) {
+    for (const e of list) {
+      const inB = S.place === 'bistro' && $('#full').hidden, xy = e.table != null ? S.places.bistro.spot(e.table) : null;
+      if (e.type === 'pay' && inB) { float(xy[0], xy[1], ic('i_clover', 1.25) + '+' + e.coins); S.burst(xy[0], xy[1], e.fav ? 'heart' : 'coin', e.fav ? 9 : 6); SND.note([880, 1175], .14); }
+      if (e.type === 'serve' && inB) { SND.play('crunch_1', .35); S.burst(xy[0], xy[1], 'heart', 4); }
+      if (e.type === 'order' && inB) SND.play('chirp', .15);
+      if (e.type === 'gaveup' && inB) float(xy[0], xy[1], 'Next time!', 'r');
+      if (e.type === 'level') queue.push(['level', e.level]);
+      if (e.type === 'offline') queue.push(['away', e.coins]);
+      if (e.type === 'friend') toast(`${D.GUESTS[e.guest].name}: heart ${e.hearts}, gift +${e.coins}`, 'i_heart');
+      if (e.type === 'auto') S.act[e.who] = { ...e, t: S.time() };
+      if (e.type === 'auto' && e.who === 'kuki' && e.crop && S.place === 'garden') { const L = S.places.garden.layout()[e.plot]; float(L.cx, L.y, `+${D.CROP_YIELD} ${ic('i_' + e.crop, 1.25)}`, 'g'); }
+    }
+  }
+
+  // ---- finished picture on the wall ----
+  function frame() { S.frame = null; const id = s.framed; if (!id || !s.art[id]) return; window.COLORING.image(id, s.art[id].f).then(im => { const c = document.createElement('canvas'); c.width = 26; c.height = 20; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, im.height * .115, im.width, im.height * .77, 0, 0, 26, 20); S.frame = c; }).catch(e => console.warn('frame', e)); }
+  const finish = id => { const c = C.finishPicture(s, id); frame(); return c; };
+  const API = { finish, get s() { return s; }, save, toast, ic, coin, frame, snd: SND, dayKey, full(on) { $('#full').hidden = !on; if (!on) { $('#full').textContent = ''; shown = ''; } return $('#full'); }, events: e => pend.push(...e) };
+
+  // ---- loop ----
+  let last = 0, tSave = 0, tSheet = 0;
+  function tick(ms) {
+    requestAnimationFrame(tick); const dt = Math.min(.1, (ms - last) / 1000 || 0); last = ms; const now = Date.now();
+    const ev = C.tick(s, now).concat(pend); pend = []; events(ev);
+    if ($('#full').hidden) { S.render(s, now, dt); hud(); if (S.place === 'garden') seeds(); if (!sheet && queue.length) { const q = queue.shift(); SND.note([523, 659, 784, 1046]); open(q[0], q[1]); } }
+    tSheet += dt; if (sheet && tSheet > .5) { tSheet = 0; if (sheet.name === 'station' && !pressing) paint(); }
+    tSave += dt; if (tSave > 5) { tSave = 0; save(); }
+  }
+  let pressing = false; addEventListener('pointerdown', () => { pressing = true; }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { pressing = false; }, 60), true);
+  const fit = () => { if (!s) return; S.resize(); goTo(S.place); }; addEventListener('resize', fit);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); addEventListener('pagehide', save);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) close(); });
+
+  S.load(p => { $('.load em').style.width = p * 100 + '%'; }).then(() => {
+    const raw = read(); s = C.load(raw, Date.now()); SND.on = s.settings; S.place = raw ? 'bistro' : 'garden'; fit(); frame(); requestAnimationFrame(tick);
+    const b = $('#boot'); b.style.opacity = 0; setTimeout(() => b.remove(), 400); if (!raw) open('help');
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  }).catch(e => { $('#boot p').textContent = 'Could not load ' + e.message + '. Reload the page.'; });
+  window.GAME = API;
+})();

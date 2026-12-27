@@ -1,0 +1,275 @@
+// Game rules. No DOM here: tools/qa/bistro-test.js runs this file in node.
+(function (root) {
+  'use strict';
+  const D = typeof module !== 'undefined' ? require('./data.js') : root.DATA;
+  const keys = Object.keys;
+  const C = { rnd: Math.random };
+
+  C.newState = now => ({
+    v: 1, t: now, coins: 30, xp: 0, level: 1,
+    veg: { carrot: 2, romaine_lettuce: 2 }, stock: {},
+    plots: Array.from({ length: 12 }, (_, i) => ({ open: i < 3, crop: null, start: 0 })),
+    stations: { board: { lv: 1, jobs: [] }, pot: { lv: 1, jobs: [] }, oven: { lv: 1, jobs: [] } },
+    tables: Array.from({ length: 6 }, (_, i) => ({ open: i < 2, phase: 'empty', e: 0 })),
+    staff: {}, timers: {}, spawn: 2, friends: {}, stats: {}, goal: 0, order: null, ordersMade: 0,
+    owned: {}, decor: { wallpaper: 'wallpaper_cream', floor: 'floor_wood', table: 'table_wood', cushion: 'cushion_red', lights: 'none', hearth: 'bookshelf', corner: 'plant_fern', wall: 'picture_carrot', rug: 'rug_stripes' },
+    art: {}, framed: null, mini: { day: '', n: 0, best: {} }, seed: 'carrot',
+    settings: { music: true, sound: true }
+  });
+
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  const num = (v, d, max) => typeof v === 'number' && isFinite(v) && v >= 0 ? Math.min(v, max || 1e12) : d;
+  const counts = (v, known, cap) => { const o = {}; if (isObj(v)) for (const k of keys(v)) if (!known || known[k]) o[k] = num(v[k], 0, cap); return o; };
+  // Builds a valid state from anything: an old save, a hand-edited one, or rubbish.
+  C.load = (raw, now) => {
+    const s = C.newState(now);
+    if (!isObj(raw)) return s;
+    s.t = num(raw.t, now); s.coins = Math.floor(num(raw.coins, 30)); s.xp = num(raw.xp, 0);
+    s.level = Math.max(1, Math.floor(num(raw.level, 1, 99)));
+    s.veg = counts(raw.veg, D.CROPS, D.VEG_CAP); s.stock = counts(raw.stock, D.DISHES, D.STOCK_CAP);
+    s.stats = counts(raw.stats); s.friends = counts(raw.friends, D.GUESTS);
+    s.goal = Math.floor(num(raw.goal, 0, D.GOALS.length)); s.ordersMade = num(raw.ordersMade, 0);
+    s.plots.forEach((p, i) => {
+      const r = raw.plots && raw.plots[i]; if (!isObj(r)) return;
+      p.open = p.open || !!r.open;
+      if (p.open && D.CROPS[r.crop]) { p.crop = r.crop; p.start = Math.min(num(r.start, now), now); }
+    });
+    for (const k of keys(s.stations)) {
+      const r = isObj(raw.stations) && raw.stations[k]; if (!isObj(r)) continue;
+      const st = s.stations[k]; st.lv = Math.max(1, Math.floor(num(r.lv, 1, 5)));
+      if (Array.isArray(r.jobs)) st.jobs = r.jobs.filter(j => isObj(j) && D.DISHES[j.dish] && D.DISHES[j.dish].at === k).slice(0, C.slots(s, k)).map(j => ({ dish: j.dish, start: Math.min(num(j.start, now), now), dur: num(j.dur, 5, 600) }));
+    }
+    s.tables.forEach((t, i) => { if (raw.tables && raw.tables[i] && raw.tables[i].open) t.open = true; });
+    if (isObj(raw.staff)) for (const k of keys(D.STAFF)) { const lv = Math.floor(num(raw.staff[k], 0, 3)); if (lv) s.staff[k] = lv; }
+    if (isObj(raw.owned)) for (const g of keys(D.DECOR)) for (const id of keys(D.DECOR[g].items)) if (raw.owned[id]) s.owned[id] = 1;
+    if (isObj(raw.decor)) for (const g of keys(D.DECOR)) { const it = D.DECOR[g].items[raw.decor[g]]; if (it && (!it[1] || s.owned[raw.decor[g]])) s.decor[g] = raw.decor[g]; }
+    if (isObj(raw.order) && isObj(raw.order.need) && keys(raw.order.need).every(k => D.DISHES[k])) s.order = { need: counts(raw.order.need, D.DISHES, D.STOCK_CAP), coins: num(raw.order.coins, 50), who: D.GUESTS[raw.order.who] ? raw.order.who : 'olive' };
+    if (isObj(raw.art)) for (const k of keys(raw.art)) if (isObj(raw.art[k])) s.art[k] = { f: isObj(raw.art[k].f) ? raw.art[k].f : {}, done: !!raw.art[k].done };
+    s.framed = typeof raw.framed === 'string' ? raw.framed : null;
+    if (isObj(raw.mini)) s.mini = { day: String(raw.mini.day || ''), n: num(raw.mini.n, 0), best: counts(raw.mini.best) };
+    if (D.CROPS[raw.seed] && D.CROPS[raw.seed].level <= s.level) s.seed = raw.seed;
+    if (isObj(raw.settings)) { s.settings.music = raw.settings.music !== false; s.settings.sound = raw.settings.sound !== false; }
+    return s;
+  };
+
+  const stat = (s, k, n) => { s.stats[k] = (s.stats[k] || 0) + (n == null ? 1 : n); };
+  C.xpNeed = lv => Math.round(D.XP_BASE * Math.pow(lv, D.XP_POW)) + 6;
+  C.addXp = (s, n, ev) => {
+    s.xp += n;
+    while (s.xp >= C.xpNeed(s.level)) {
+      s.xp -= C.xpNeed(s.level); s.level++;
+      const coins = 20 + s.level * 10; s.coins += coins;
+      ev && ev.push({ type: 'level', level: s.level, coins });
+    }
+  };
+  C.charm = s => { let n = 0; for (const g of keys(D.DECOR)) n += D.DECOR[g].items[s.decor[g]][2]; return n; };
+  C.dishes = s => keys(D.DISHES).filter(k => D.DISHES[k].level <= s.level);
+  C.crops = s => keys(D.CROPS).filter(k => D.CROPS[k].level <= s.level);
+  C.stationOpen = (s, k) => s.level >= (D.STATIONS[k].level || 1);
+  C.slots = (s, k) => D.STATION_SLOTS[s.stations[k].lv - 1];
+
+  // ---- garden ----
+  C.growth = (p, now) => p.crop ? Math.min(1, Math.max(0, (now - p.start) / 1000 / D.CROPS[p.crop].time)) : 0;
+  C.plant = (s, i, crop, now) => {
+    const p = s.plots[i];
+    if (!p || !p.open || p.crop || !D.CROPS[crop] || D.CROPS[crop].level > s.level) return false;
+    p.crop = crop; p.start = now; stat(s, 'planted'); return true;
+  };
+  C.harvest = (s, i, now) => {
+    const p = s.plots[i];
+    if (!p || C.growth(p, now) < 1) return null;
+    const crop = p.crop; p.crop = null;
+    s.veg[crop] = Math.min(D.VEG_CAP, (s.veg[crop] || 0) + D.CROP_YIELD); stat(s, 'harvested');
+    return crop;
+  };
+  C.nextPlot = s => s.plots.findIndex(p => !p.open);
+  C.buyPlot = s => {
+    const i = C.nextPlot(s);
+    if (i < 0 || s.coins < D.PLOT_COST[i]) return false;
+    s.coins -= D.PLOT_COST[i]; s.plots[i].open = true; stat(s, 'plotsBought'); return true;
+  };
+
+  // ---- kitchen ----
+  C.pending = (s, dish) => s.stations[D.DISHES[dish].at].jobs.filter(j => j.dish === dish).length * D.PORTIONS;
+  C.whyNot = (s, dish) => {
+    const d = D.DISHES[dish];
+    if (!d || d.level > s.level) return 'locked';
+    if (!C.stationOpen(s, d.at)) return 'locked';
+    if (s.stations[d.at].jobs.length >= C.slots(s, d.at)) return 'busy';
+    if ((s.stock[dish] || 0) + C.pending(s, dish) + D.PORTIONS > D.STOCK_CAP) return 'full';
+    for (const v of keys(d.need)) if ((s.veg[v] || 0) < d.need[v]) return 'veg';
+    return '';
+  };
+  C.cook = (s, dish, now) => {
+    if (C.whyNot(s, dish)) return false;
+    const d = D.DISHES[dish], st = s.stations[d.at];
+    for (const v of keys(d.need)) s.veg[v] -= d.need[v];
+    st.jobs.push({ dish, start: now, dur: d.time / D.STATION_SPEED[st.lv - 1] });
+    return true;
+  };
+  C.jobProgress = (j, now) => Math.min(1, Math.max(0, (now - j.start) / 1000 / j.dur));
+  C.stir = (s, at) => { const j = s.stations[at].jobs.find(x => C.jobProgress(x, s.t) < 1); if (j) j.start -= 600; return !!j; };
+  C.collect = (s, at, now, ev) => {
+    const st = s.stations[at], done = st.jobs.filter(j => C.jobProgress(j, now) >= 1);
+    if (!done.length) return [];
+    st.jobs = st.jobs.filter(j => !done.includes(j));
+    for (const j of done) {
+      s.stock[j.dish] = Math.min(D.STOCK_CAP, (s.stock[j.dish] || 0) + D.PORTIONS);
+      stat(s, 'cooked'); stat(s, 'dish_' + j.dish); stat(s, 'at_' + at); C.addXp(s, 1 + Math.floor(D.DISHES[j.dish].price / 14), ev);
+    }
+    return done.map(j => j.dish);
+  };
+  C.upgradeStation = (s, at) => {
+    const st = s.stations[at], cost = D.UPGRADE_COST[st.lv - 1];
+    if (!cost || s.coins < cost || !C.stationOpen(s, at)) return false;
+    s.coins -= cost; st.lv++; stat(s, 'upgrades'); return true;
+  };
+
+  // ---- guests ----
+  C.hearts = (s, g) => { const v = s.friends[g] || 0; return D.FRIEND_STEPS.filter(x => v >= x).length; };
+  C.pickDish = (s, guest) => {
+    const list = C.dishes(s).filter(d => C.stationOpen(s, D.DISHES[d].at)), w = [];
+    const newest = Math.max(...list.map(d => D.DISHES[d].level));
+    for (const d of list) {
+      let x = 1 + (D.DISHES[d].level >= newest - 2 ? 1 : 0);
+      if ((s.stock[d] || 0) > 0) x += 3; else if (C.pending(s, d)) x += 2;
+      if (D.GUESTS[guest].fav === d) x += 2;
+      w.push(x);
+    }
+    let r = C.rnd() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < list.length; i++) { r -= w[i]; if (r <= 0) return list[i]; }
+    return list[0];
+  };
+  C.patience = s => (D.PATIENCE + C.charm(s)) * (1 + (s.staff.racuch ? D.STAFF.racuch.host[s.staff.racuch - 1] : 0));
+  C.spawnEvery = s => D.SPAWN / (1 + C.charm(s) / 80 + (s.staff.racuch ? D.STAFF.racuch.host[s.staff.racuch - 1] : 0));
+  C.pay = (s, t) => {
+    const d = D.DISHES[t.dish], fav = D.GUESTS[t.guest].fav === t.dish;
+    const tip = C.charm(s) / 100 + (s.staff.james ? D.STAFF.james.tip[s.staff.james - 1] : 0) + C.hearts(s, t.guest) * 0.04 + (fav ? 0.5 : 0);
+    return Math.round(d.price * (1 + tip));
+  };
+  C.serve = (s, i, ev) => {
+    const t = s.tables[i];
+    if (!t || t.phase !== 'wait' || !(s.stock[t.dish] > 0)) return false;
+    s.stock[t.dish]--; t.phase = 'eat'; t.e = 0; stat(s, 'served');
+    ev && ev.push({ type: 'serve', table: i, dish: t.dish });
+    return true;
+  };
+  C.buyTable = s => {
+    const i = s.tables.findIndex(t => !t.open);
+    if (i < 0 || s.level < D.TABLE_LEVEL[i] || s.coins < D.TABLE_COST[i]) return false;
+    s.coins -= D.TABLE_COST[i]; s.tables[i].open = true; stat(s, 'tablesBought'); return true;
+  };
+
+  // ---- staff, decor, goals, orders ----
+  C.hire = (s, id) => {
+    const p = D.STAFF[id], lv = s.staff[id] || 0;
+    if (!p || lv >= 3 || s.level < p.level || s.coins < p.cost[lv]) return false;
+    s.coins -= p.cost[lv]; s.staff[id] = lv + 1; if (!lv) stat(s, 'hired'); return true;
+  };
+  C.decorate = (s, group, id) => {
+    const it = D.DECOR[group] && D.DECOR[group].items[id];
+    if (!it) return false;
+    if (it[1] && !s.owned[id]) { if (s.coins < it[1]) return false; s.coins -= it[1]; s.owned[id] = 1; stat(s, 'decorBought'); }
+    s.decor[group] = id; return true;
+  };
+  C.goal = s => D.GOALS[s.goal] || null;
+  C.goalDone = s => { const g = C.goal(s); return !!g && (s.stats[g.stat] || 0) >= g.n; };
+  C.claimGoal = s => { if (!C.goalDone(s)) return 0; const g = C.goal(s); s.coins += g.coins; s.goal++; return g.coins; };
+  C.makeOrder = s => {
+    const list = C.dishes(s).filter(d => C.stationOpen(s, D.DISHES[d].at)), need = {};
+    const n = Math.min(list.length, s.level < 5 ? 2 : 3); let v = 0;
+    while (keys(need).length < n) { const d = list[Math.floor(C.rnd() * list.length)]; if (!need[d]) { need[d] = 2 + Math.floor(C.rnd() * 3); v += need[d] * D.DISHES[d].price; } }
+    const gs = keys(D.GUESTS); s.order = { need, coins: Math.round(v * 1.6 / 5) * 5, who: gs[Math.floor(C.rnd() * gs.length)] };
+  };
+  C.orderReady = s => !!s.order && keys(s.order.need).every(d => (s.stock[d] || 0) >= s.order.need[d]);
+  C.deliver = (s, ev) => {
+    if (!C.orderReady(s)) return 0;
+    for (const d of keys(s.order.need)) s.stock[d] -= s.order.need[d];
+    const c = s.order.coins; s.coins += c; s.ordersMade++; stat(s, 'orders'); C.addXp(s, Math.round(c / 8), ev); s.order = null; C.makeOrder(s); return c;
+  };
+  C.miniReward = (s, game, score, day) => {
+    if (s.mini.day !== day) { s.mini.day = day; s.mini.n = 0; }
+    const full = s.mini.n < D.MINI_FULL_PER_DAY; s.mini.n++;
+    const best = score > (s.mini.best[game] || 0); if (best) s.mini.best[game] = score;
+    const coins = Math.round(score * (1 + s.level * 0.12) * (full ? 1 : 0.2)); s.coins += coins;
+    return { coins, best, full };
+  };
+  C.finishPicture = (s, id) => {
+    const a = s.art[id]; if (!a || a.done) return 0;
+    a.done = true; s.framed = id; stat(s, 'pictures'); const c = D.PICTURE_COINS + s.level * 10; s.coins += c; return c;
+  };
+
+  // ---- helpers at work ----
+  const work = {
+    kuki(s, now) {
+      const ripe = s.plots.findIndex(p => p.crop && C.growth(p, now) >= 1);
+      if (ripe >= 0) { const c = C.harvest(s, ripe, now); C.plant(s, ripe, C.wantCrop(s), now); return { type: 'auto', who: 'kuki', plot: ripe, crop: c }; }
+      const free = s.plots.findIndex(p => p.open && !p.crop);
+      if (free >= 0) { C.plant(s, free, C.wantCrop(s), now); return { type: 'auto', who: 'kuki', plot: free }; }
+    },
+    ned(s, now, ev) {
+      for (const at of keys(s.stations)) { const d = C.collect(s, at, now, ev); if (d.length) return { type: 'auto', who: 'ned', at, dishes: d }; }
+      const wish = {}; for (const t of s.tables) if (t.phase === 'wait' || t.phase === 'in') wish[t.dish] = (wish[t.dish] || 0) + 1;
+      const score = d => (wish[d] || 0) * 10 - (s.stock[d] || 0) * 2 - C.pending(s, d) * 2;
+      const can = C.dishes(s).filter(d => !C.whyNot(s, d) && (s.stock[d] || 0) + C.pending(s, d) < 6 + (wish[d] || 0)).sort((a, b) => score(b) - score(a));
+      if (can.length) { C.cook(s, can[0], now); return { type: 'auto', who: 'ned', at: D.DISHES[can[0]].at }; }
+    },
+    glen(s, now, ev) { const i = s.tables.findIndex(t => t.phase === 'wait' && s.stock[t.dish] > 0); if (i >= 0) { C.serve(s, i, ev); return { type: 'auto', who: 'glen', table: i }; } }
+  };
+  C.wantCrop = s => {
+    const have = c => (s.veg[c] || 0) + s.plots.filter(p => p.crop === c).length * D.CROP_YIELD;
+    const use = {}; for (const d of C.dishes(s)) for (const v of keys(D.DISHES[d].need)) use[v] = (use[v] || 0) + D.DISHES[d].need[v];
+    return C.crops(s).sort((a, b) => have(a) / (use[a] || .5) - have(b) / (use[b] || .5))[0];
+  };
+
+  C.freeGuests = s => keys(D.GUESTS).filter(g => (D.GUESTS[g].level || 1) <= s.level && !s.tables.some(t => t.phase !== 'empty' && t.guest === g));
+  C.step = (s, dt, now, ev) => {
+    s.spawn -= dt;
+    if (s.spawn <= 0) {
+      const free = s.tables.map((t, i) => t.open && t.phase === 'empty' ? i : -1).filter(i => i >= 0), gs = C.freeGuests(s);
+      if (free.length && gs.length) {
+        const i = free[Math.floor(C.rnd() * free.length)], guest = gs[Math.floor(C.rnd() * gs.length)];
+        s.tables[i] = { open: true, phase: 'in', e: 0, guest, dish: C.pickDish(s, guest), left: C.patience(s) };
+        ev.push({ type: 'enter', table: i }); s.spawn = C.spawnEvery(s) * (0.7 + C.rnd() * 0.6);
+      } else s.spawn = 1;
+    }
+    s.tables.forEach((t, i) => {
+      if (t.phase === 'empty') return;
+      t.e += dt;
+      if (t.phase === 'in' && t.e >= D.WALK) { t.phase = 'wait'; t.e = 0; ev.push({ type: 'order', table: i }); }
+      else if (t.phase === 'wait') { t.left -= dt; if (t.left <= 0) { t.phase = 'out'; t.e = 0; t.sad = true; ev.push({ type: 'gaveup', table: i }); } }
+      else if (t.phase === 'eat' && t.e >= D.EAT) {
+        const c = C.pay(s, t), fav = D.GUESTS[t.guest].fav === t.dish, h = C.hearts(s, t.guest);
+        s.coins += c; s.friends[t.guest] = (s.friends[t.guest] || 0) + (fav ? 2 : 1);
+        ev.push({ type: 'pay', table: i, coins: c, fav }); C.addXp(s, 2 + Math.round(D.DISHES[t.dish].price / 7), ev);
+        const h2 = C.hearts(s, t.guest);
+        for (let k = h; k < h2; k++) { s.coins += D.FRIEND_GIFT[k]; ev.push({ type: 'friend', guest: t.guest, hearts: k + 1, coins: D.FRIEND_GIFT[k] }); }
+        t.phase = 'out'; t.e = 0; t.sad = false;
+      } else if (t.phase === 'out' && t.e >= D.LEAVE) s.tables[i] = { open: true, phase: 'empty', e: 0 };
+    });
+    for (const id of keys(work)) {
+      const lv = s.staff[id]; if (!lv) continue;
+      s.timers[id] = (s.timers[id] || 0) + dt;
+      if (s.timers[id] >= D.STAFF[id].every[lv - 1]) { s.timers[id] = 0; const e = work[id](s, now, ev); if (e) ev.push(e); }
+    }
+    if (!s.order && s.level >= 3) C.makeOrder(s);
+  };
+  C.offline = (s, sec) => {
+    const h = Math.min(sec / 3600, D.OFFLINE_MAX_H), n = keys(s.staff).length;
+    if (!n || sec < 120) return 0;
+    const avg = C.dishes(s).reduce((a, d) => a + D.DISHES[d].price, 0) / C.dishes(s).length;
+    const c = Math.round(h * avg * (4 + n * 4) * (s.staff.james ? 1 + s.staff.james * 0.5 : 0.5));
+    s.coins += c; return c;
+  };
+  // Advances to `now`. A long gap (phone locked) pauses the guests and pays the offline income.
+  C.tick = (s, now) => {
+    const ev = [];
+    if (now < s.t) { for (const p of s.plots) p.start = Math.min(p.start, now); for (const k of keys(s.stations)) for (const j of s.stations[k].jobs) j.start = Math.min(j.start, now); s.t = now; return ev; }
+    const sec = (now - s.t) / 1000; s.t = now;
+    if (sec > 30) { const coins = C.offline(s, sec); if (coins) ev.push({ type: 'offline', coins, sec }); return ev; }
+    let left = sec; while (left > 1e-6) { const dt = Math.min(0.5, left); C.step(s, dt, now, ev); left -= dt; }
+    return ev;
+  };
+  if (typeof module !== 'undefined') module.exports = C;
+  root.CORE = C;
+})(typeof window !== 'undefined' ? window : globalThis);
