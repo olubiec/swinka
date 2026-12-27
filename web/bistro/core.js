@@ -16,6 +16,7 @@
     staff: {}, walk: { kuki: true }, bond: {}, timers: {}, spawn: 2, friends: {}, stats: {}, goal: 0, order: null, orderAt: 0, seen: 0, recipes: {}, feasts: 0, ordersMade: 0, rush: { grade: 1, best: {}, at: 0, on: null },
     owned: {}, decor: { wallpaper: 'wallpaper_cream', floor: 'floor_wood', table: 'table_wood', cushion: 'cushion_red', lights: 'none', hearth: 'bookshelf', corner: 'plant_fern', wall: 'picture_carrot', rug: 'rug_stripes', candle: 'candle_on', path: 'lantern_garden_on', yard: 'flowerbed_tulip' },
     dark: {}, // lamps that are switched off, by decoration group
+    light: { time: 'auto', tone: 'warm', dim: 1, glow: 1, flicker: true },
     records: { s1_poranek: 1 }, music: { rec: 's1_poranek', player: 'player_turntable', vol: .5, shuffle: false, repeat: false }, told: {},
     art: {}, framed: null, mini: { day: '', n: 0, best: {} }, seed: 'carrot',
     settings: { music: true, sound: true, hand: true }
@@ -70,6 +71,14 @@
     // guests who were eating when the game was closed left their coins on the table
     if (Array.isArray(raw.tables)) for (const t of raw.tables) if (isObj(t) && t.phase === 'eat' && D.DISHES[t.dish] && D.GUESTS[t.guest]) { s.coins += C.pay(s, t); s.friends[t.guest] = (s.friends[t.guest] || 0) + 1; }
     if (isObj(raw.settings)) { s.settings.music = raw.settings.music !== false; s.settings.sound = raw.settings.sound !== false; s.settings.hand = raw.settings.hand !== false; }
+    if (isObj(raw.light)) {
+      const l = raw.light;
+      if (D.LIGHT_MODES[l.time]) s.light.time = l.time;
+      if (D.LIGHT_TONES[l.tone]) s.light.tone = l.tone;
+      if (typeof l.dim === 'number' && isFinite(l.dim)) s.light.dim = Math.max(.25, Math.min(1.5, l.dim));
+      if (typeof l.glow === 'number' && isFinite(l.glow)) s.light.glow = Math.max(.5, Math.min(1.5, l.glow));
+      s.light.flicker = l.flicker !== false;
+    }
     if (raw.migratedDesktop) s.migratedDesktop = 1;
     return s;
   };

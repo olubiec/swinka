@@ -55,7 +55,7 @@
   S.dayStart = Date.now(); // every visit starts in the morning light
   const day = now => Math.max(0, now - S.dayStart) / 1000 / D.DAY_SECONDS % 1;
   const KEYS = [[0, 'day'], [.42, 'day'], [.5, 'evening'], [.6, 'evening'], [.68, 'night'], [.86, 'night'], [.92, 'morning'], [.96, 'morning'], [1, 'day']];
-  S.sky = now => { const d = day(now); for (let i = 1; i < KEYS.length; i++) if (d <= KEYS[i][0]) { const a = KEYS[i - 1], b = KEYS[i]; return { a: a[1], b: b[1], t: (d - a[0]) / (b[0] - a[0]) }; } };
+  S.sky = now => { const m = S.s && S.s.light && S.s.light.time; if (m && m !== 'auto' && D.LIGHT_MODES[m]) return { a: m, b: m, t: 0 }; const d = day(now); for (let i = 1; i < KEYS.length; i++) if (d <= KEYS[i][0]) { const a = KEYS[i - 1], b = KEYS[i]; return { a: a[1], b: b[1], t: (d - a[0]) / (b[0] - a[0]) }; } };
   const AMB = { inside: { day: [255, 250, 240], evening: [226, 186, 168], night: [124, 110, 158], morning: [255, 236, 214] }, garden: { day: [255, 255, 255], evening: [244, 196, 170], night: [158, 164, 206], morning: [255, 238, 214] } };
   function light(sky, where) { const q = AMB[where]; S.amb = q[sky.a].map((v, i) => v + (q[sky.b][i] - v) * sky.t).reduce((a, b) => a + b) / 765; const grey = where === 'garden' ? [.24, .17, .1] : [.12, .09, .05]; LT.apply(q[sky.a].map((v, i) => Math.round((v + (q[sky.b][i] - v) * sky.t) * (1 - grey[i] * (WX.w * .7 + WX.wet * .3))))); }
   // ---- weather: w goes slowly from 0 to 1 while it gets cloudy, wet while it rains ----
@@ -181,7 +181,7 @@
           bubble(x, y - up, 28, 28, p >= 1 ? '#f6e2a0' : '#fbf0d9'); spr('dish_' + j.dish, x - 11, y - 26 - up); if (p < 1) bar(x - 11, y - 6, 22, p, '#e98c42'); else spr('i_check', x + 2, y - 14 - up);
         }
       }
-      lamp(c + 8, L.st.pot.base - 24, 'ceiling'); lamp(c, L.st.board.base - 10, 'ceiling');
+      if (!s.dark.main_kitchen) { lamp(c + 8, L.st.pot.base - 24, 'ceiling'); lamp(c, L.st.board.base - 10, 'ceiling'); }
       const act = S.act.cook, on = act && T - act.t < 4 ? act.at : ['board', 'pot', 'oven'].find(k => s.stations[k].jobs.some(j => C.jobProgress(j, now) < 1)) || (s.staff.ned ? 'pot' : 'board'), q = L.st[on];
       if (s.staff.ned) {
         const o = S.act.ned && T - S.act.ned.t < 4 ? S.act.ned.at : on, z = L.st[o];
@@ -212,7 +212,7 @@
       if (dc.lights === 'fairy_lights_on') for (let x = c - 120; x < S.W; x += 48) { if (up) spr('fairy_lights_on', x, w - 96, Math.floor(T * 2) % 4, 4); else spr('fairy_lights', x, w - 96); if (up) for (const q of [8, 24, 40]) lamp(x + q, w - 88, 'fairy_lights'); }
       if (dc.lights === 'bunting') for (let x = c - 120; x < S.W; x += 40) spr('bunting', x, w - 98);
       if (dc.lights === 'pendant') [c - 60, c, c + 60].forEach((x, k) => { g.fillStyle = '#3a1d17'; g.fillRect(x - 1, 0, 1, w - 108); spr('pendant', x - 12, w - 108); if (!s.dark['lights_' + k]) lamp(x, w - 88, 'pendant'); });
-      lamp(c, w + L.q * 1.4, 'ceiling');
+      if (!s.dark.main_bistro) lamp(c, w + L.q * 1.4, 'ceiling');
       if (dc.rug !== 'none') { const a = A[dc.rug]; g.drawImage(img.atlas, a[0], a[1], a[2], a[3], c - a[2], Math.round(w + L.q * 1.5) - a[3], a[2] * 2, a[3] * 2); }
       const list = [];
       L.t.forEach((q, i) => {

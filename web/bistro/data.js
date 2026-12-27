@@ -114,7 +114,16 @@
     path: { name: 'Garden lamps', items: { lantern_garden_on: ['Lanterns', 0, 0], torch_on: ['Torches', 220, 3], lamp_post_on: ['Street lamps', 600, 4] } },
     yard: { name: 'Garden corner', items: { flowerbed_tulip: ['Tulip bed', 0, 0], bird_bath: ['Bird bath', 130, 2], brazier_on: ['Brazier', 260, 3], campfire_base: ['Campfire', 1500, 6] } }
   };
-  D.LAMP_SPOTS = ['hearth', 'corner', 'lights', 'lights_0', 'lights_1', 'lights_2', 'candle', 'candle_0', 'candle_1', 'candle_2', 'candle_3', 'candle_4', 'candle_5', 'path', 'path_0', 'path_1', 'path_2', 'path_3', 'yard'];
+  D.LAMP_SPOTS = ['hearth', 'corner', 'lights', 'lights_0', 'lights_1', 'lights_2', 'candle', 'candle_0', 'candle_1', 'candle_2', 'candle_3', 'candle_4', 'candle_5', 'path', 'path_0', 'path_1', 'path_2', 'path_3', 'yard', 'main_bistro', 'main_kitchen', 'main_room'];
+  D.LIGHT_MODES = { auto: 'Day cycle', morning: 'Morning', day: 'Day', evening: 'Evening', night: 'Night' };
+  D.LIGHT_TONES = {
+    warm: ['Warm gold', '255,206,140', '#ffd28c'],
+    candle: ['Amber glow', '255,168,86', '#ffa856'],
+    cool: ['Soft daylight', '218,236,255', '#daecff'],
+    rose: ['Cosy rose', '255,176,188', '#ffb0bc'],
+    lilac: ['Dreamy lilac', '210,180,255', '#d2b4ff'],
+    mint: ['Forest mint', '176,238,196', '#b0eec4']
+  };
   // How each lamp shines: c colour, r reach in pixels, k strength, f flicker (or pulse: a slow swell this fast),
   // to = colour it drifts to, cone = shade (light goes up and down) or fire (light goes into the room), warm = warms the whole place.
   D.LIGHTS = {

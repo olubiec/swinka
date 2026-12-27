@@ -82,7 +82,7 @@
         list.push([p.held ? 990 : on ? on.d + .3 : p.fly && p.z > 12 ? Math.max(beside, p.d + 7) : beside, () => { if (!on || p.held) K.shadow(X(p.x), Y(p.d), p.z > 20 ? 13 : 18); const j = tunes && !p.held && !p.path && ['idle', 'happy', 'front'].includes(p.act) && (!on || F[on.id].use === 'music') && p.z < 1 ? S.dance(p.id) : null; K.pig(p.id, X(p.x) + (j ? j[0] : 0), Y(p.d) - p.z + (on ? 1 : 0) + (j ? j[1] : 0), j ? j[3] : anim, p.dir < 0 !== !!(j && j[2]), p.guest ? .7 : 0); if (on && p.z < base + 6) rim(on); }]);
       }
       list.sort((a, b) => a[0] - b[0]).forEach(q => q[1]());
-      K.lamp(X(W / 2), Y(40), 'room');
+      if (!s.dark.main_room) K.lamp(X(W / 2), Y(40), 'room');
       return () => {
         for (const i of dusty) for (let k = 0; k < 9; k++) { const t = (T * .035 + k * .37) % 1, x = X(i.x) + (k * 13) % 34 - 12 + t * 22 + Math.sin(T * .6 + k) * 3, y = wall() - 34 + t * 78; g.fillStyle = `rgba(255,248,214,${.55 * Math.sin(Math.PI * t) * (1 - night)})`; g.fillRect(Math.round(x), Math.round(y), 1, 1); } // dust in the sunlight
         for (const p of L.pigs) if (p.act === 'sleep' && !p.path && !p.held && !S.still) for (let k = 0; k < 3; k++) { const t = (T * .4 + k / 3) % 1, zx = X(p.x) + p.dir * 16 + Math.sin(t * 6) * 3, zy = Y(p.d) - p.z - 24 - t * 24; g.globalAlpha = 1 - t; zed(zx, zy, k === 1 ? 5 : 4); g.globalAlpha = 1; }

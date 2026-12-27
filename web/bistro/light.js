@@ -13,8 +13,12 @@
 
     // One lamp: a name from D.LIGHTS, or a plain reach in pixels with a colour.
     X.lamp = (x, y, kind, c) => {
-      const l = D.LIGHTS[kind] || { c: c || '255,196,110', r: kind, k: .8, f: .02 }, h = Math.round(x * 3 + y) % 97, calm = S.still ? 0 : 1;
+      const opt = S.s && S.s.light, isMain = kind === 'ceiling' || kind === 'room';
+      const l = D.LIGHTS[kind] || { c: c || '255,196,110', r: kind, k: .8, f: .02 }, h = Math.round(x * 3 + y) % 97;
+      const calm = (S.still || (opt && opt.flicker === false)) ? 0 : 1;
       let k = l.k, dx = 0, col = l.c;
+      if (isMain && opt && D.LIGHT_TONES[opt.tone]) col = D.LIGHT_TONES[opt.tone][1];
+      if (isMain) k *= (opt ? opt.dim : 1); else if (kind !== 'moon') k *= (opt ? opt.glow : 1);
       if (l.pulse) k *= 1 + Math.sin(T * l.pulse + h) * l.f * calm;
       else { const n = (Math.sin(T * 11 + h) + Math.sin(T * 17.3 + h * 2) + Math.sin(T * 6.1 + h * 3)) / 3; k *= 1 + n * l.f * 1.4 * calm; if (l.f > .08) dx = Math.round(n * calm); }
       if (l.to) col = mix(l.c, l.to, calm ? Math.round((Math.sin(T * .35 + h) + 1) * 5) / 10 : .3);
