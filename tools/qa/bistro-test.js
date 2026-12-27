@@ -29,13 +29,31 @@ for (const g in D.GUESTS) assert(D.DISHES[D.GUESTS[g].fav], 'favourite of ' + g)
   for (const raw of [null, 5, 'x', [], {}, { coins: -5, level: 'a', plots: 3, stations: [], decor: { rug: 'rug_heart' } }, { coins: NaN, tables: [null, 1], art: { a: 1 }, stations: { pot: { lv: 99, jobs: [{ dish: 'nope' }, { dish: 'garden_salad' }] } } }]) {
     const s = C.load(raw, T0); C.tick(s, T0 + 1000); assert(s.coins >= 0 && s.decor.rug === C.newState(T0).decor.rug && s.stations.pot.jobs.length === 0 && s.stations.pot.lv <= 5);
   }
-  const s = C.newState(T0); s.level = 9; s.coins = 5e4; C.hire(s, 'james'); C.decorate(s, 'rug', 'rug_heart'); C.plant(s, 0, 'carrot', T0);
+  const s = C.newState(T0); s.level = 9; s.coins = 5e4; for (const p of ['kuki', 'ned', 'james']) assert(C.hire(s, p)); C.decorate(s, 'rug', 'rug_heart'); C.plant(s, 0, 'carrot', T0);
   const r = C.load(JSON.parse(JSON.stringify(s)), T0); assert.strictEqual(r.coins, s.coins); assert.strictEqual(r.decor.rug, 'rug_heart'); assert.strictEqual(r.plots[0].crop, 'carrot'); assert.strictEqual(r.staff.james, 1);
 }
 { // clock moved back, and a night away
   const s = C.newState(T0); C.plant(s, 0, 'carrot', T0); C.tick(s, T0 - 1e7); assert(C.growth(s.plots[0], T0 - 1e7 + 9000) >= 1);
   const n = C.newState(T0); assert.deepStrictEqual(C.tick(n, T0 + 9e6), []);
-  n.level = 6; n.coins = 1000; C.hire(n, 'james'); const c = n.coins; const ev = C.tick(n, T0 + 9e7); assert.strictEqual(ev[0].type, 'offline'); assert(n.coins > c);
+  n.level = 6; n.coins = 1000; for (const p of ['kuki', 'ned', 'james']) assert(C.hire(n, p)); const c = n.coins; const ev = C.tick(n, T0 + 9e7); assert.strictEqual(ev[0].type, 'offline'); assert(n.coins > c);
+}
+{ // the pigs join one after another
+  assert.deepStrictEqual(Object.keys(D.STAFF), ['kuki', 'ned', 'james', 'glen', 'racuch']);
+  const s = C.newState(T0); s.level = 20; s.coins = 1e6; assert.deepStrictEqual(C.team(s), ['kuki']); assert(s.walk.kuki);
+  for (const p of ['ned', 'james', 'glen', 'racuch']) assert(!C.hire(s, p), p + ' waits');
+  assert(!C.setWalk(s, 'ned', true), 'only pigs of the team walk');
+  assert(C.hire(s, 'kuki')); assert(!C.hire(s, 'james')); assert(C.hire(s, 'ned')); assert(!C.hire(s, 'glen')); assert(C.hire(s, 'james')); assert(C.hire(s, 'glen')); assert(C.hire(s, 'racuch'));
+  assert(C.setWalk(s, 'ned', true)); assert(!C.setWalk(s, 'glen', true), 'two at once'); assert(C.setWalk(s, 'kuki', false)); assert(C.setWalk(s, 'glen', true));
+  assert(C.feedPig(s, 'ned', 'carrot')); assert.strictEqual(s.veg.carrot, 1); assert(!C.feedPig(s, 'ned', 'kale'));
+  const r = C.load(JSON.parse(JSON.stringify(s)), T0); assert.deepStrictEqual(r.walk, s.walk); assert.strictEqual(r.bond.ned, 2);
+}
+{ // crystal pictures
+  global.window = {}; require('../../web/bistro/crystals-data.js'); const P = global.window.PICTURES; delete global.window;
+  assert.strictEqual(new Set(P.map(p => p.id)).size, P.length);
+  for (const p of P) { assert.strictEqual(p.cells.length, p.w * p.h, p.id); assert(p.pal.length <= 14 && D.PICTURE_SIZE[p.set]); const used = new Set(p.cells); assert.strictEqual(used.size, p.pal.length, p.id + ' colours'); for (const c of used) assert(p.pal[c.charCodeAt(0) - 97]); }
+  const a = Uint8Array.from({ length: 1000 }, () => C.rnd() < .5 ? 1 : 0); assert.deepStrictEqual(C.unpackCells(C.packCells(a), 1000), a); assert.strictEqual(C.unpackCells('*!', 9).reduce((x, y) => x + y), 0);
+  const s = C.newState(T0); s.art.chef = { b: '', n: 0, done: true }; const c = s.coins; assert(C.finishPicture(s, 'chef', 'big') > 100); assert(s.coins > c); assert.strictEqual(C.finishPicture(s, 'chef', 'big'), 0);
+  assert.deepStrictEqual(C.load({ art: { chef: { f: { 1: 2 }, done: true }, soup: { f: { 1: 2 } } } }, T0).art, { chef: { b: '', n: 0, done: true } }); // saves of the first version
 }
 // A calm player: acts once every 1.5 s, spends money on the cheapest useful thing.
 const s = C.newState(T0); let now = T0, gaveup = 0, served = 0, stuck = 0, lastCoins = 0; const reach = {};

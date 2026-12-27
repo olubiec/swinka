@@ -67,19 +67,32 @@ setTimeout(() => { console.error('timeout'); process.exit(1); }, 170000).unref()
   for (const t of await p.$$eval('[data-act^=decorTab]', e => e.map(x => x.dataset.act))) { await p.tap(`[data-act="${t}"]`); await wait(80); await shot('decor-' + t.split(':')[1]); }
   await p.tap('[data-act="tab:space"]'); await shot('shop-space'); await closeSheet();
   for (const [btn, name] of [['#levelBtn', 'guests'], ['#ordersBtn', 'order'], ['#menuBtn', 'settings']]) { await p.tap(btn); await wait(200); await shot(name); await closeSheet(); }
-  // colouring
-  const parts = () => ev(() => Object.keys(GAME.s.art.chef.f).length);
-  await p.tap('[data-p=fun]'); await wait(200); await shot('fun'); await p.tap('[data-act=coloring]'); await wait(300); await shot('book');
-  await p.tap('#full [data-p=chef]'); await wait(200); await p.tap('[data-a=magic]');
-  const box = await p.$eval('.paper', e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
-  await p.touchscreen.tap(...box); await wait(100); await shot('page'); assert.equal(await parts(), 1, 'a tap paints one part');
-  await p.tap('[data-a=undo]'); assert.equal(await parts(), 0, 'undo works');
-  await p.tap('[data-a=example]'); await wait(100); await shot('page-example'); await p.tap('[data-a=example]');
-  await ev(() => { PICTURES.find(x => x.id === 'chef').shapes.filter(x => x.k === 'r').forEach((x, i) => { if (i) GAME.s.art.chef.f[i] = x.c; }); });
-  await p.tap('#full [data-a=back]'); await p.tap('#full [data-p=chef]'); await p.tap('[data-a=magic]');
-  const last = await ev(() => { const r = document.querySelector('.paper').getBoundingClientRect(); for (let y = r.top + 10; y < r.bottom; y += 6) for (let x = r.left + 10; x < r.right; x += 6) { const e = document.elementFromPoint(x, y); if (e && e.dataset && e.dataset.i === '0') return [x, y]; } return null; });
-  await p.touchscreen.tap(...last); await wait(300); assert(await ev(() => GAME.s.art.chef.done && GAME.s.framed === 'chef'), 'picture finished and framed'); await shot('page-done');
-  await p.tap('.over .btn'); await p.tap('#full [data-a=back]'); await p.tap('#full [data-a=back]');
+  // pigs: Ned's card, a snack, a walk on the screen, petting and carrying
+  await p.tap('[data-p=shop]'); await p.tap('[data-act="tab:staff"]'); await shot('pigs'); await p.tap('.link[data-act="pig:ned"]'); await wait(200); await shot('pig-ned');
+  const kale = await ev(() => GAME.s.veg.carrot); await p.tap('[data-act="snack:ned/carrot"]'); assert.equal(await ev(() => GAME.s.veg.carrot), kale - 1, 'Ned ate a carrot');
+  await p.tap('[data-act="walk:ned"]'); assert(await ev(() => GAME.s.walk.ned && GAME.s.walk.kuki), 'Ned walks with Kuki'); await closeSheet();
+  await p.tap('[data-p=bistro]'); await wait(1500); await shot('walkers');
+  const spot = id => p.evaluate(i => { const r = WALKERS.list[i].el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, id), bond = await ev(() => GAME.s.bond.ned);
+  await ev(() => { Object.assign(WALKERS.list.ned, { act: 'idle', left: 99, x: 100 }); Object.assign(WALKERS.list.kuki, { act: 'idle', left: 99, x: 300 }); }); await wait(100);
+  await p.touchscreen.tap(...await spot('ned')); assert(await ev(() => GAME.s.bond.ned) > bond, 'petting counts');
+  const [nx, ny] = await spot('ned'); await touch('touchStart', [{ x: nx, y: ny }]); for (let i = 1; i <= 5; i++) await touch('touchMove', [{ x: nx + i * 20, y: ny - i * 40 }]); await wait(100); await shot('walker-carried');
+  assert((await spot('ned'))[1] < ny - 150, 'the pig is carried'); await touch('touchEnd', []); await wait(1200); assert(Math.abs((await spot('ned'))[1] - ny) < 3, 'and lands again');
+  // crystals
+  const laid = () => ev(() => COLORING.view.done.reduce((a, b) => a + b, 0)), cell = f => p.evaluate(f => { const v = COLORING.view, i = v.cells.findIndex((c, i) => !v.done[i] && (c === v.col) === f); return i < 0 ? null : v.xy(i); }, f);
+  await p.tap('[data-p=fun]'); await wait(200); await shot('fun'); await p.tap('[data-act=coloring]'); await wait(300); await shot('book-small'); await p.tap('[data-t=pigs]'); await wait(200); await shot('book-pigs'); await p.tap('[data-t=big]'); await wait(300); await shot('book-big');
+  await p.tap('#full [data-p=chef]'); await wait(300); await shot('page'); await p.tap('[data-a=find]'); await wait(200); await shot('page-near');
+  const mid = await p.$eval('.paper', e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  await p.touchscreen.tap(...mid); await wait(100); assert.equal(await laid(), 1, 'a tap lays one crystal');
+  await p.tap('[data-tool=three]'); await touch('touchStart', [{ x: mid[0], y: mid[1] }]); for (let i = 1; i <= 8; i++) await touch('touchMove', [{ x: mid[0] + i * 12, y: mid[1] + i * 6 }]); await touch('touchEnd', []); const many = await laid(); assert(many > 1, 'a stroke lays more'); await shot('page-stroke');
+  await touch('touchStart', [{ x: 150, y: 400 }, { x: 250, y: 400 }]); await touch('touchMove', [{ x: 100, y: 380 }, { x: 300, y: 420 }]); await touch('touchEnd', []); assert.equal(await laid(), many, 'two fingers only zoom');
+  await p.tap('[data-a=fit]'); const other = await ev(() => { const v = COLORING.view, i = v.cells.findIndex(c => c !== v.col); return [i, v.cells[i]]; });
+  await p.touchscreen.tap(...await p.evaluate(i => COLORING.view.xy(i), other[0])); await wait(50); assert.equal(await ev(() => COLORING.view.col), other[1], 'tapping another number picks its colour'); assert.equal(await laid(), many);
+  await p.tap('#full [data-a=back]'); await wait(100); await p.tap('#full [data-p=chef]'); assert.equal(await laid(), many, 'progress is kept'); await p.tap('#full [data-a=back]');
+  // a whole small picture with the fill tool
+  await p.tap('[data-t=small]'); await p.tap('#full [data-p=s_carrot]'); await p.tap('[data-tool=fill]'); await wait(100);
+  for (let i = 0; i < 160 && !(await ev(() => GAME.s.art.s_carrot.done)); i++) await p.touchscreen.tap(...await cell(true));
+  assert(await ev(() => GAME.s.art.s_carrot.done && GAME.s.framed === 's_carrot'), 'picture finished and framed'); await wait(1100); await shot('page-done');
+  await p.tap('.over .btn'); await p.tap('#full [data-a=back]'); await p.tap('#full [data-a=back]'); await wait(300); await shot('framed');
   // small games
   await p.tap('[data-p=fun]'); await p.tap('[data-act="mini:memory"]'); await wait(200); await shot('memory');
   const seen = {}, ok = k => p.$eval(`.mem [data-i="${k}"]`, e => e.classList.contains('ok')), flip = async k => { await p.tap(`.mem [data-i="${k}"]`); seen[k] = await p.getAttribute(`.mem [data-i="${k}"]`, 'aria-label'); };

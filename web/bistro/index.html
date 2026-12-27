@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Cuy's Veggie Bistro</title>
-<meta name="claude:search" content="A cosy pixel-art phone game. You run a small vegetable restaurant and bakery with guinea pigs: grow vegetables, cook, serve guests, decorate, colour in pictures and play two small games. Similar to bakery and restaurant tycoon games.">
+<meta name="claude:search" content="A cosy pixel-art phone game. You run a small vegetable restaurant and bakery with guinea pigs: grow vegetables, cook, serve guests, decorate, lay crystal pictures and play two small games. Similar to bakery and restaurant tycoon games.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#47281c">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,6 +15,7 @@
 <body>
 <div id="app">
   <div id="stage"><canvas id="scene" aria-label="Game scene"></canvas><div id="floats"></div></div>
+  <div id="walkers"></div>
   <header id="hud">
     <button id="levelBtn" class="chip" aria-label="Level and guests"><i id="hudStar"></i><b id="hudLevel">1</b><span class="xp"><em id="hudXp"></em></span></button>
     <div class="chip coins"><i id="hudCoin"></i><b id="hudCoins">0</b></div>
@@ -34,8 +35,9 @@
 <script src="core.js"></script>
 <script src="sound.js"></script>
 <script src="scene.js"></script>
-<script src="pictures-skip.js"></script>
-<script src="pictures.js"></script>
+<script src="walkers.js"></script>
+<script src="desktop.js"></script>
+<script src="crystals-data.js"></script>
 <script src="coloring.js"></script>
 <script src="minis.js"></script>
 <script src="game.js"></script>

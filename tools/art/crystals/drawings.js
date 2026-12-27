@@ -1,4 +1,4 @@
-// Colouring pictures: original line art built from shapes on a 400 x 400 sheet.
+// Source drawings of the big crystal pictures: shapes on a 400 x 400 sheet. build.js turns them into cells.
 // r(path, colour) = a region to colour (colour = suggested palette index), l = ink line, k = solid ink, w = white glint.
 (function () {
   'use strict';
@@ -103,16 +103,16 @@
     ['mandala', 'Veggie mandala', b => { b.r('M-5-5H405V405H-5Z', LILAC); const ring = (n, off, f) => { for (let i = 0; i < n; i++) b.at(200, 200, 1, i * 360 / n + (off || 0), b => f(b, i)); }; ring(16, 0, (b, i) => b.r('M-38-150Q0-218 38-150Z', i % 2 ? TEAL : YEL)); b.r(el(200, 200, 158), CREAM); ring(16, 11.25, b => b.r(el(0, -146, 8), RED)); ring(8, 0, b => carrot(0, -96, .74, 180)(b)); ring(8, 22.5, b => leaf(0, -78, 1.05, 0, GREEN)(b)); ring(8, 22.5, b => b.r(heart(0, -122, 10), ROSE)); b.r(el(200, 200, 72), MINT); ring(12, 0, (b, i) => b.r('M0-40C-13-50-10-68 0-71C10-68 13-50 0-40Z', i % 2 ? ORG : RED)); b.r(el(200, 200, 42), WHITE); pig(200, 206, .38, PIGS.cuy, { head: 1 })(b); for (const [x, y] of [[30, 30], [370, 30], [30, 370], [370, 370]]) flower(x, y, .66, WHITE)(b); }]
   ];
   window.PALETTE = PAL;
-  window.PICTURES = P.map(([id, name, fn]) => ({ id, name, shapes: build(fn), skip: new Set((window.PICTURE_SKIP || {})[id] || []) }));
+  window.PICTURES = P.map(([id, name, fn]) => ({ id, name, shapes: build(fn) }));
   const INK = '#4a2a20';
   // fills = {region index: palette index}; 'hint' paints the suggested colours
-  window.pictureSvg = (p, fills, size) => {
+  window.pictureSvg = (p, fills, size, ink) => {
     let n = 0; const body = p.shapes.map(s => {
       const t = s.t ? ` transform="${s.t}"` : '';
       if (s.k === 'r') { const i = n++, c = fills === 'hint' ? s.c : fills && fills[i]; return `<path class="r" data-i="${i}" d="${s.d}"${t} fill="${PAL[c] || '#ffffff'}"/>`; }
       if (s.k === 'l') return `<path d="${s.d}"${t} fill="none" stroke-width="${s.w}" pointer-events="none"/>`;
       return `<path d="${s.d}"${t} fill="${s.k === 'k' ? INK : '#fff'}" stroke="none" pointer-events="none"/>`;
     }).join('');
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"${size ? ` width="${size}" height="${size}"` : ''}><g stroke="${INK}" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"${size ? ` width="${size}" height="${size}"` : ''}><g stroke="${INK}" stroke-width="${ink || 3.6}" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
   };
 })();

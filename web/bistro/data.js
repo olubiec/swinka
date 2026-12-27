@@ -52,12 +52,13 @@
   D.PATIENCE = 80;
   D.WALK = 2.6; D.EAT = 5; D.LEAVE = 2.4;
   D.XP_BASE = 14; D.XP_POW = 1.75;
+  // The order is the order in which the pigs join: each one waits for the one before.
   D.STAFF = {
-    kuki: { name: 'Kuki', job: 'Gardener', text: 'Harvests ripe beds and plants again', level: 3, cost: [150, 700, 2200], every: [6, 3.8, 2.2] },
-    glen: { name: 'Glen', job: 'Waiter', text: 'Carries dishes to the tables', level: 4, cost: [260, 950, 2800], every: [5, 3.2, 1.8] },
-    ned: { name: 'Ned', job: 'Cook', text: 'Cooks what guests are asking for', level: 5, cost: [420, 1400, 3800], every: [6, 4, 2.4] },
-    james: { name: 'James', job: 'Cashier', text: 'Bigger tips, and earns while you are away', level: 6, cost: [600, 1900, 4800], tip: [0.15, 0.3, 0.5] },
-    racuch: { name: 'Racuch', job: 'Host', text: 'More guests, and they wait longer', level: 7, cost: [800, 2400, 6000], host: [0.2, 0.4, 0.7] }
+    kuki: { name: 'Kuki', job: 'Gardener', text: 'Harvests ripe beds and plants again', about: 'Lives here from the first day.', level: 2, cost: [90, 700, 2200], every: [6, 3.8, 2.2] },
+    ned: { name: 'Ned', job: 'Cook', text: 'Cooks what guests are asking for', about: 'Kuki\u2019s best friend. Never far away.', level: 4, cost: [260, 1200, 3400], every: [6, 4, 2.4] },
+    james: { name: 'James', job: 'Cashier', text: 'Bigger tips, and earns while you are away', about: 'Counts everything twice.', level: 5, cost: [420, 1500, 4000], tip: [0.15, 0.3, 0.5] },
+    glen: { name: 'Glen', job: 'Waiter', text: 'Carries dishes to the tables', about: 'Quick feet, quiet voice.', level: 6, cost: [600, 1900, 4800], every: [5, 3.2, 1.8] },
+    racuch: { name: 'Racuch', job: 'Host', text: 'More guests, and they wait longer', about: 'Knows every guest by name.', level: 7, cost: [800, 2400, 6000], host: [0.2, 0.4, 0.7] }
   };
   D.OFFLINE_MAX_H = 6;
   D.GUESTS = {
@@ -91,23 +92,24 @@
     { text: 'Simmer a Carrot soup', stat: 'dish_carrot_soup', n: 1, coins: 25, place: 'kitchen' },
     { text: 'Buy a new garden bed', stat: 'plotsBought', n: 1, coins: 30, place: 'garden' },
     { text: 'Bake something in the oven', stat: 'at_oven', n: 1, coins: 40, place: 'kitchen' },
-    { text: 'Hire your first helper', stat: 'hired', n: 1, coins: 60, sheet: 'staff' },
+    { text: 'Teach Kuki to garden', stat: 'hired', n: 1, coins: 60, sheet: 'staff' },
     { text: 'Serve 20 guests', stat: 'served', n: 20, coins: 80, place: 'bistro' },
     { text: 'Buy a decoration', stat: 'decorBought', n: 1, coins: 60, sheet: 'decor' },
-    { text: 'Finish a colouring picture', stat: 'pictures', n: 1, coins: 100, sheet: 'coloring' },
+    { text: 'Finish a crystal picture', stat: 'pictures', n: 1, coins: 100, sheet: 'coloring' },
     { text: 'Add a third table', stat: 'tablesBought', n: 1, coins: 120, place: 'bistro' },
     { text: 'Upgrade a kitchen station', stat: 'upgrades', n: 1, coins: 120, place: 'kitchen' },
     { text: 'Deliver a party order', stat: 'orders', n: 1, coins: 150, sheet: 'orders' },
     { text: 'Serve 60 guests', stat: 'served', n: 60, coins: 200, place: 'bistro' },
-    { text: 'Hire 3 helpers', stat: 'hired', n: 3, coins: 250, sheet: 'staff' },
+    { text: 'Have 3 pigs in the team', stat: 'hired', n: 3, coins: 250, sheet: 'staff' },
     { text: 'Collect 5 decorations', stat: 'decorBought', n: 5, coins: 300, sheet: 'decor' },
-    { text: 'Finish 3 pictures', stat: 'pictures', n: 3, coins: 300, sheet: 'coloring' },
+    { text: 'Finish 3 crystal pictures', stat: 'pictures', n: 3, coins: 300, sheet: 'coloring' },
     { text: 'Serve 150 guests', stat: 'served', n: 150, coins: 500, place: 'bistro' },
     { text: 'Deliver 5 party orders', stat: 'orders', n: 5, coins: 600, sheet: 'orders' },
     { text: 'Serve 400 guests', stat: 'served', n: 400, coins: 1500, place: 'bistro' }
   ];
   D.MINI_FULL_PER_DAY = 6;
   D.PICTURE_COINS = 60;
+  D.PICTURE_SIZE = { small: 0.5, pigs: 1, big: 2.5 };
   D.DAY_SECONDS = 420;      // one day in the game
   if (typeof module !== 'undefined') module.exports = D;
   root.DATA = D;

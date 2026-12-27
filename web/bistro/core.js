@@ -11,7 +11,7 @@
     plots: Array.from({ length: 12 }, (_, i) => ({ open: i < 3, crop: null, start: 0 })),
     stations: { board: { lv: 1, jobs: [] }, pot: { lv: 1, jobs: [] }, oven: { lv: 1, jobs: [] } },
     tables: Array.from({ length: 6 }, (_, i) => ({ open: i < 2, phase: 'empty', e: 0 })),
-    staff: {}, timers: {}, spawn: 2, friends: {}, stats: {}, goal: 0, order: null, ordersMade: 0,
+    staff: {}, walk: { kuki: true }, bond: {}, timers: {}, spawn: 2, friends: {}, stats: {}, goal: 0, order: null, ordersMade: 0,
     owned: {}, decor: { wallpaper: 'wallpaper_cream', floor: 'floor_wood', table: 'table_wood', cushion: 'cushion_red', lights: 'none', hearth: 'bookshelf', corner: 'plant_fern', wall: 'picture_carrot', rug: 'rug_stripes' },
     art: {}, framed: null, mini: { day: '', n: 0, best: {} }, seed: 'carrot',
     settings: { music: true, sound: true }
@@ -41,10 +41,12 @@
     }
     s.tables.forEach((t, i) => { if (raw.tables && raw.tables[i] && raw.tables[i].open) t.open = true; });
     if (isObj(raw.staff)) for (const k of keys(D.STAFF)) { const lv = Math.floor(num(raw.staff[k], 0, 3)); if (lv) s.staff[k] = lv; }
+    if (isObj(raw.walk)) { s.walk = {}; for (const k of keys(raw.walk)) if (raw.walk[k] && C.team(s).includes(k)) s.walk[k] = true; }
+    s.bond = counts(raw.bond, D.STAFF);
     if (isObj(raw.owned)) for (const g of keys(D.DECOR)) for (const id of keys(D.DECOR[g].items)) if (raw.owned[id]) s.owned[id] = 1;
     if (isObj(raw.decor)) for (const g of keys(D.DECOR)) { const it = D.DECOR[g].items[raw.decor[g]]; if (it && (!it[1] || s.owned[raw.decor[g]])) s.decor[g] = raw.decor[g]; }
     if (isObj(raw.order) && isObj(raw.order.need) && keys(raw.order.need).every(k => D.DISHES[k])) s.order = { need: counts(raw.order.need, D.DISHES, D.STOCK_CAP), coins: num(raw.order.coins, 50), who: D.GUESTS[raw.order.who] ? raw.order.who : 'olive' };
-    if (isObj(raw.art)) for (const k of keys(raw.art)) if (isObj(raw.art[k])) s.art[k] = { f: isObj(raw.art[k].f) ? raw.art[k].f : {}, done: !!raw.art[k].done };
+    if (isObj(raw.art)) for (const k of keys(raw.art)) if (isObj(raw.art[k])) { const a = raw.art[k], b = typeof a.b === 'string' && a.b.length < 4000 ? a.b : ''; if (a.done || b) s.art[k] = { b: a.done ? '' : b, n: num(a.n, 0), done: !!a.done }; }
     s.framed = typeof raw.framed === 'string' ? raw.framed : null;
     if (isObj(raw.mini)) s.mini = { day: String(raw.mini.day || ''), n: num(raw.mini.n, 0), best: counts(raw.mini.best) };
     if (D.CROPS[raw.seed] && D.CROPS[raw.seed].level <= s.level) s.seed = raw.seed;
@@ -161,9 +163,16 @@
   };
 
   // ---- staff, decor, goals, orders ----
+  // The pigs come one after another: Kuki lives here from the start, then Ned, James, Glen and Racuch.
+  C.team = s => keys(D.STAFF).filter(id => id === 'kuki' || s.staff[id]);
+  C.nextPig = s => keys(D.STAFF).find(id => !s.staff[id]) || null;
+  C.canHire = (s, id) => { const p = D.STAFF[id], lv = s.staff[id] || 0; return !!p && lv < 3 && s.level >= p.level && (lv > 0 || C.nextPig(s) === id); };
+  C.WALKERS = 2;
+  C.setWalk = (s, id, on) => { if (!C.team(s).includes(id)) return false; if (!on) { delete s.walk[id]; return true; } if (keys(s.walk).length >= C.WALKERS && !s.walk[id]) return false; s.walk[id] = true; return true; };
+  C.feedPig = (s, id, veg) => { if (!C.team(s).includes(id) || !(s.veg[veg] > 0)) return false; s.veg[veg]--; s.bond[id] = (s.bond[id] || 0) + 2; stat(s, 'fed'); return true; };
   C.hire = (s, id) => {
     const p = D.STAFF[id], lv = s.staff[id] || 0;
-    if (!p || lv >= 3 || s.level < p.level || s.coins < p.cost[lv]) return false;
+    if (!C.canHire(s, id) || s.coins < p.cost[lv]) return false;
     s.coins -= p.cost[lv]; s.staff[id] = lv + 1; if (!lv) stat(s, 'hired'); return true;
   };
   C.decorate = (s, group, id) => {
@@ -194,9 +203,13 @@
     const coins = Math.round(score * (1 + s.level * 0.12) * (full ? 1 : 0.2)); s.coins += coins;
     return { coins, best, full };
   };
-  C.finishPicture = (s, id) => {
-    const a = s.art[id]; if (!a || a.done) return 0;
-    a.done = true; s.framed = id; stat(s, 'pictures'); const c = D.PICTURE_COINS + s.level * 10; s.coins += c; return c;
+  // Laid crystals as text, six cells in one character.
+  const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  C.packCells = a => { let o = ''; for (let i = 0; i < a.length; i += 6) { let v = 0; for (let k = 0; k < 6; k++) v |= (a[i + k] ? 1 : 0) << k; o += ABC[v]; } return o; };
+  C.unpackCells = (t, n) => { const a = new Uint8Array(n); if (typeof t === 'string') for (let i = 0; i < t.length; i++) { const v = ABC.indexOf(t[i]); for (let k = 0; k < 6; k++) if (v > 0 && i * 6 + k < n) a[i * 6 + k] = v >> k & 1; } return a; };
+  C.finishPicture = (s, id, set) => {
+    const a = s.art[id]; if (!a || a.paid) return 0;
+    a.done = a.paid = true; s.framed = id; stat(s, 'pictures'); const c = Math.round((D.PICTURE_COINS + s.level * 10) * (D.PICTURE_SIZE[set] || 1) / 5) * 5; s.coins += c; return c;
   };
 
   // ---- helpers at work ----
