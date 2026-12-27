@@ -12,8 +12,8 @@ namespace Cuy
 {
     /// <summary>
     /// Retro pixel art status bubble of the guinea pig:
-    /// - No Windows title bar or border, transparent background, frame and colours as in web/home/style.css
-    /// - Pixelify Sans font from web/home/fonts, nearest neighbour scaling
+    /// - No Windows title bar or border, transparent background, frame and colours of the bistro
+    /// - Pixelify Sans font from assets/fonts, nearest neighbour scaling
     /// - A bubble "tail" pointing at the pig
     /// - The pig's name, 6 need icons with 0-100 bars (green >60, yellow 30-60, red <30)
     /// - Small icon buttons: Feed (hay), Pet (purr_pet, +mood), Call, Home
@@ -33,7 +33,7 @@ namespace Cuy
         private const int WS_EX_TOOLWINDOW = 0x00000080;
         private const int WS_EX_TOPMOST = 0x00000008;
 
-        // Palette from assets/ui/ui_tokens.css
+        // Palette
         private static readonly Color ColTransparentKey = Color.FromArgb(255, 0, 255); // Magenta
         private static readonly Color ColBubbleBg = Color.FromArgb(251, 240, 217);     // --ui-linen-3 (#fbf0d9)
         private static readonly Color ColSeparator = Color.FromArgb(183, 157, 120);    // --ui-linen-0 (#b79d78)

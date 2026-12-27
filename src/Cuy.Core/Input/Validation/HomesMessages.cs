@@ -4,7 +4,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Cuy.Core.Input.Validation
 {
-    /// <summary>Rules for the Home page messages (docs/contracts/homes.md).</summary>
+    /// <summary>Rules for the Home page messages.</summary>
     public sealed class HomesMessages : IMessageRuleSet
     {
         public const int MaxPigIdLength = 64;

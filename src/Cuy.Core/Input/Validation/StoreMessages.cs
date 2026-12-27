@@ -5,7 +5,6 @@ namespace Cuy.Core.Input.Validation
 {
     /// <summary>
     /// Rules for the home store messages store_open and store_buy.
-    /// Contract: docs/contracts/store.md.
     /// The kind list is not enforced by the generic validator (it has no enum rule);
     /// use <see cref="IsKnownKind"/> for it.
     /// </summary>
