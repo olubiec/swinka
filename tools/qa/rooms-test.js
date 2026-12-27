@@ -54,6 +54,26 @@ for (const g of D.ROOM.friendGift) assert(F[g]);
   }
   for (const u of ['sleep', 'sit', 'eat', 'hide', 'hop', 'bath', 'read', 'look', 'music', 'mirror', 'drink', 'warm']) assert(used[u], 'nobody used: ' + u); assert(guests > 20, 'friends visit');
 }
+{ // throwing pigs: they bounce, land on tables and seats, and always get back to walking
+  const T = D.TOSS, s = rich(), r = C.room(s, 'kuki'); r.items = []; const W = R.width(r), L = R.live(s, 'kuki'), p = L.pigs[0];
+  const run = (sec, stop) => { const ev = []; for (let i = 0; i < sec * 60 && !(stop && stop()); i++) ev.push(...R.step(s, L, 1 / 60, false)); return ev; };
+  Object.assign(p, { x: W - 40, d: 50, z: 16, held: true }); R.toss(L, p, 9999, 0, 100); assert.strictEqual(p.vx, T.maxX); assert(!p.held); let e = run(6, () => !p.fly);
+  assert(!p.fly && p.z === 0 && p.x < W - 12 && e.some(x => x.type === 'bounce') && e.some(x => x.type === 'land'), 'off the wall and down');
+  Object.assign(p, { x: W / 2, d: 50, z: 16 }); R.toss(L, p, 0, 0, T.maxZ); run(6, () => !p.fly); assert.strictEqual(p.act, 'front', 'a hard landing: it looks around');
+  Object.assign(p, { x: W / 2, d: 50, z: 10 }); R.toss(L, p, 100, 0, 0); run(6, () => !p.fly); assert.strictEqual(p.act, 'happy', 'a soft landing is fun');
+  for (const [id, top] of [['table_low', F.table_low.top], ['dresser', F.dresser.top]]) {
+    r.items = [{ u: 900, id, x: W / 2, d: 60 }]; Object.assign(p, { x: W / 2, d: 58, z: 90, on: null }); R.toss(L, p, 0, 0, 0); run(3, () => !p.fly); assert.strictEqual(p.on, 900, 'lands on ' + id); run(.5); assert.strictEqual(p.z, top);
+    run(30, () => p.on == null); assert(p.on == null, 'gets down from ' + id); run(2); assert.strictEqual(p.z, 0);
+    Object.assign(p, { x: W / 2, d: 58, z: 60, held: true, on: null }); R.drop(L, p, []); assert.strictEqual(p.on, 900, 'put down on ' + id);
+    Object.assign(p, { x: W / 2 - F[id].w / 2 - 14, d: 58, z: 0, on: null }); R.toss(L, p, 300, 0, 0); run(4, () => !p.fly); assert(p.x < W / 2 - F[id].w / 2, 'does not go through ' + id);
+  }
+  for (const id of Object.keys(F).filter(f => !F[f].own)) s.box[id] = 1; for (const id of Object.keys(s.box)) for (let n = 0; n < 20; n++) if (C.place(s, 'kuki', id, C.rnd() * W, C.rnd() * 100)) break;
+  for (let n = 0; n < 600; n++) {
+    Object.assign(p, { x: 12 + C.rnd() * (W - 24), d: 6 + C.rnd() * 93, z: C.rnd() * 60, held: true }); R.toss(L, p, (C.rnd() - .5) * 1500, (C.rnd() - .5) * 300, (C.rnd() - .4) * 900);
+    run(12, () => { assert(Number.isFinite(p.x + p.d + p.z) && p.x >= 12 && p.x <= W - 12 && p.d >= 6 && p.d <= 99 && p.z >= 0, JSON.stringify(p)); return !p.fly; }); assert(!p.fly, 'comes to rest ' + JSON.stringify(p));
+    assert(p.on != null || p.hidden || !R.blocked(L, p.x, p.d), 'not inside the furniture ' + JSON.stringify(p)); if (n % 20 === 0) run(3);
+  }
+}
 { // the clock of today survives a reload: no pay for time away, no crops ripe at once
   const now = 1.8e12, s = C.newState(now); s.level = 5; s.coins = 999; C.hire(s, 'kuki'); s.staff.kuki = 1; C.plant(s, 0, 'carrot', now); const q = C.load(JSON.parse(JSON.stringify(s)), now + 1000);
   assert.strictEqual(q.t, now); assert.strictEqual(q.plots[0].start, now); assert(!C.tick(q, now + 1100).some(e => e.type === 'offline'));

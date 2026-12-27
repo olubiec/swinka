@@ -15,7 +15,7 @@ The whole game, for phone, browser and the Windows app. No build step: open `ind
 | `room-scene.js` | The rooms on the screen: drawing, touch, decorating mode |
 | `scene.js` | Drawing of garden, kitchen and bistro, light, particles, hit areas |
 | `game.js` | HUD, sheets, touch, loop. Save key `cuy-bistro-1` in localStorage |
-| `walkers.js` | Pigs that walk across the screen, petting and carrying |
+| `walkers.js` | Pigs that walk across the screen, petting, carrying and throwing (numbers: `D.TOSS` in `furniture.js`) |
 | `coloring.js` | The crystal book: gallery and editor |
 | `crystals-data.js` | 32 crystal pictures. Generated, do not edit |
 | `minis.js` | Veggie catch and Dish memory |
@@ -31,4 +31,4 @@ New furniture: draw it in `tools/art/rooms_art.py`, run `python3 tools/art/bistr
 
 Checks: `node tools/qa/bistro-test.js`, `node tools/qa/rooms-test.js`, `node tools/qa/web-smoke.js [folder for screenshots]`.
 
-Music: "Exploring Town" by Spring Spring (CC0) is the record "Morning in the hay"; the other 23 are composed by `music.js` while they play. Font: Jersey 20 (OFL, `assets/OFL.txt`). Sounds: `assets/LICENSES/sounds.md` in the repository root.
+Music: "Exploring Town" by Spring Spring (CC0) is the record "Morning in the hay"; the other 23 are composed by `music.js` while they play. Font: Jersey 20 (OFL, `assets/OFL.txt`). Sounds: `assets/LICENSES/sounds.md` in the repository root. What to record or generate next, with prompts: `docs/AUDIO.md`.

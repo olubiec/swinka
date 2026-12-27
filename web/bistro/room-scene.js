@@ -26,7 +26,7 @@
   // A trick on demand, wherever the pig is right now.
   M.trick = (id, t) => {
     const p = L && L.pigs.find(q => q.id === id); if (!p || p.held || away()) return false;
-    p.on = null; p.hidden = false; p.path = null; p.then = null; p.chase = null; p.spin = 0;
+    p.on = null; p.hidden = false; p.fly = false; p.path = null; p.then = null; p.chase = null; p.spin = 0;
     if (t === 'spin') { p.act = 'idle'; p.left = 2; p.spin = 1.5; p.vz = 90; } else if (t === 'stand') { p.act = 'front'; p.left = 2.6; } else if (t === 'popcorn') { p.act = 'hop'; p.left = 2.6; p.vz = 230; }
     else { const way = p.x > R.width(L.room) / 2 ? -1 : 1; if (R.walk(L, p, p.x + way * 85, p.d)) p.vz = 270; else { p.act = 'hop'; p.left = .5; p.vz = 270; } }
     api.snd.wheek(); setTimeout(() => hearts(p), 900); return true;
@@ -73,11 +73,13 @@
       if (ghost) { const f = F[ghost.id], gx = X(ghost.x), up = f.kind === 'wall'; g.fillStyle = 'rgba(227,234,180,.55)'; g.strokeStyle = '#6c8050'; const q = up ? [gx - f.w / 2, w - ghost.d - f.hh, f.w, f.hh] : [gx - f.w / 2, Y(ghost.d - (f.dp || 4)), f.w, Math.max(4, Math.round((f.dp || 4) * deep()))]; g.fillRect(...q); g.strokeRect(q[0] + .5, q[1] + .5, q[2] - 1, q[3] - 1); }
       const tunes = window.MUSIC.playing && it.find(i => F[i.id].use === 'music'); if (tunes) S.notes(X(tunes.x), rect(tunes)[1] + 4);
       const list = [];
-      for (const i of it) { const f = F[i.id], b = R.body(L, i); if (f.kind === 'wall' || f.kind === 'rug') continue; const u = R.under(r, i), hid = L.pigs.some(p => p.hidden && p.on === i.u); list.push([b.held ? 900 + i.d : u ? u.d + .2 : i.d, () => { if (!u) K.shadow(X(i.x), Y(i.d), f.w / 2 * (b.z > 20 ? .7 : 1)); item(s, i, sky, hid && !S.still ? Math.round(Math.sin(T * 11) * .8) : 0); }]); }
+      for (const i of it) { const f = F[i.id], b = R.body(L, i); if (f.kind === 'wall' || f.kind === 'rug') continue; const u = b.on != null && !b.held ? it.find(q => q.u === b.on) : R.under(r, i), hid = L.pigs.some(p => p.hidden && p.on === i.u); list.push([b.held ? 900 + i.d : u ? u.d + .2 : i.d, () => { if (!u) K.shadow(X(i.x), Y(i.d), f.w / 2 * (b.z > 20 ? .7 : 1)); item(s, i, sky, hid && !S.still ? Math.round(Math.sin(T * 11) * .8) : 0); }]); }
       for (const p of L.pigs) {
-        if (p.hidden) continue; const on = p.on != null && it.find(i => i.u === p.on), base = on ? F[on.id].seat || 0 : 0;
+        if (p.hidden) continue; const on = p.on != null && it.find(i => i.u === p.on), base = on ? R.surface(F[on.id]) || 0 : 0;
         const anim = p.held ? 'front' : p.path ? 'walk' : p.act === 'hop' ? 'pop' : p.z > base + 2 ? 'pop' : p.act;
-        list.push([p.held ? 990 : on ? on.d + .3 : p.d, () => { if (!on || p.held) K.shadow(X(p.x), Y(p.d), p.z > 20 ? 13 : 18); const j = tunes && !p.held && !p.path && ['idle', 'happy', 'front'].includes(p.act) && (!on || F[on.id].use === 'music') && p.z < 1 ? S.dance(p.id) : null; K.pig(p.id, X(p.x) + (j ? j[0] : 0), Y(p.d) - p.z + (on ? 1 : 0) + (j ? j[1] : 0), j ? j[3] : anim, p.dir < 0 !== !!(j && j[2]), p.guest ? .7 : 0); if (on && p.z < base + 6) rim(on); }]);
+        // a pig beside a table is in front of it, only one that is really behind it is covered
+        const beside = it.filter(i => F[i.id].kind === 'floor' && p.d < i.d && p.d > i.d - F[i.id].dp - 2 && Math.abs(i.x - p.x) < F[i.id].w / 2 + 24).reduce((m, i) => Math.max(m, i.d + .1), p.d);
+        list.push([p.held ? 990 : on ? on.d + .3 : p.fly && p.z > 12 ? Math.max(beside, p.d + 7) : beside, () => { if (!on || p.held) K.shadow(X(p.x), Y(p.d), p.z > 20 ? 13 : 18); const j = tunes && !p.held && !p.path && ['idle', 'happy', 'front'].includes(p.act) && (!on || F[on.id].use === 'music') && p.z < 1 ? S.dance(p.id) : null; K.pig(p.id, X(p.x) + (j ? j[0] : 0), Y(p.d) - p.z + (on ? 1 : 0) + (j ? j[1] : 0), j ? j[3] : anim, p.dir < 0 !== !!(j && j[2]), p.guest ? .7 : 0); if (on && p.z < base + 6) rim(on); }]);
       }
       list.sort((a, b) => a[0] - b[0]).forEach(q => q[1]());
       K.lamp(X(W / 2), Y(40), 'room');
@@ -135,17 +137,19 @@
     if (!press.drag) {
       if (Math.hypot(x - press.x, y - press.y) < 4) return; press.drag = true; clearTimeout(press.long);
       const q = press.pig || press.item;
-      if (q) { const b = press.pig ? q : R.body(L, q); press.dx = q.x - (press.x + cam); press.dy = (press.item && F[q.id].kind === 'wall' ? wall() - q.d : Y(q.d) - b.z) - press.y; b.held = true; press.from = [q.x, q.d]; if (press.pig) { q.on = null; q.path = null; q.then = null; q.chase = null; api.snd.play('chirp', .3); } else if (M.edit) { sel = q.u; barSig = ''; press.riders = R.riders(L.room, q).map(r => [r, r.x - q.x, r.d - q.d]); } }
+      if (q) { const b = press.pig ? q : R.body(L, q); press.dx = q.x - (press.x + cam); press.dy = (press.item && F[q.id].kind === 'wall' ? wall() - q.d : Y(q.d) - b.z) - press.y; b.held = true; press.from = [q.x, q.d]; if (press.pig) { q.on = null; q.fly = false; q.path = null; q.then = null; q.chase = null; api.snd.play('chirp', .3); } else if (M.edit) { sel = q.u; barSig = ''; press.riders = R.riders(L.room, q).map(r => [r, r.x - q.x, r.d - q.d]); } }
     }
     if (press.pig || press.item) carry(); else look(press.cam - (x - press.x));
   };
+  // How fast the finger moved in the last moment before letting go, in art pixels per second.
+  const speed = q => { const t = q.trail, a = t[0], z = t[t.length - 1]; if (t.length < 2 || performance.now() - z[0] > 80) return [0, 0]; const dt = Math.max(.016, (z[0] - a[0]) / 1000); return [(z[1] - a[1]) / dt, (z[2] - a[2]) / dt]; };
   M.up = (e, x, y) => {
     if (!press || press.id !== e.pointerId) return; const q = press, cancel = e.type === 'pointercancel'; clearTimeout(q.long); press = null; ghost = null; const s = api.s;
     if (!q.drag) { if (!cancel) tap(q); return; }
-    if (q.pig) { q.pig.held = false; const ev = []; R.drop(L, q.pig, ev); return; }
+    if (q.pig) { const [vx, vy] = cancel ? [0, 0] : speed(q); if (Math.hypot(vx, vy) > 90) { R.toss(L, q.pig, vx, vy * .16, -vy * .9); api.snd.wheek(); } else R.drop(L, q.pig, L.late); return; }
     if (!q.item) return; const i = q.item, b = R.body(L, i), f = F[i.id]; b.held = false; b.vz = 0;
     if (!M.edit) { // throw
-      const t = q.trail, a = t[0], z = t[t.length - 1], dt = Math.max(.016, (z[0] - a[0]) / 1000), fast = performance.now() - z[0] < 80 ? 1 : 0, vx = (z[1] - a[1]) / dt * fast, vy = (z[2] - a[2]) / dt * fast;
+      const [vx, vy] = speed(q);
       b.vx = clamp(vx, -420, 420); b.vd = clamp(vy * .16, -45, 45); b.vz = clamp(-vy * .6, 0, 260) + 40; L.thrown = true; const p = L.pigs.find(o => o.id === L.id) || L.pigs[0]; if (p && p.on == null && !p.path) { p.act = 'pop'; p.left = .35; } if (p) R.chase(p, i.u, 8); if (p && p.on != null) p.left = Math.min(p.left, .3); return;
     }
     const to = { id: i.id, x: i.x, d: i.d }, rest = { size: L.room.size, items: L.room.items.filter(o => o !== i) };

@@ -64,6 +64,9 @@
     glen: { wallpaper: 'wall_pig_glen', floor: 'floor_pig_glen', items: [['rug_oval', 124, 72], ['sig_glen', 174, 36], ['lamp_floor_on', 216, 24], ['ball_yarn', 70, 76], ['window', 100, 48], ['shelf_wall', 158, 54]] },
     racuch: { wallpaper: 'wall_pig_racuch', floor: 'floor_playroom_1', items: [['sig_racuch', 150, 62], ['bed_nest_dusk', 190, 24], ['plant_big', 78, 18], ['ball', 60, 80], ['window', 112, 50], ['picture_sunset', 152, 58]] }
   };
+  // Throwing a pig. max = fastest throw, wall = speed kept after a wall, bounce = after the floor, hop = slowest landing that bounces,
+  // hard = landing speed that makes the pig dizzy, slide = how fast it stops on the floor. The screen values are for pigs walking across the game (CSS pixels).
+  D.TOSS = { maxX: 520, maxD: 70, maxZ: 400, wall: .3, bounce: .28, hop: 190, hard: 330, slide: 6, screen: { gravity: 1670, max: 2600, hard: 1330, bounce: .25, hop: 700, stay: [5, 10] } };
   D.ROOM = { width: [240, 330, 420], grow: [600, 2500], max: 45, cosy: [12, 34, 52, 75, 100], work: 0.06, wishEvery: 75, friendGift: ['plush', 'pouf', 'lamp_star_on', 'plant_lemon', 'sofa_plum'] };
   if (typeof module !== 'undefined') module.exports = D;
 })(typeof window !== 'undefined' ? window : globalThis);

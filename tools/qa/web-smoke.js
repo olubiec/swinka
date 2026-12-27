@@ -112,6 +112,9 @@ setTimeout(() => { console.error('timeout'); process.exit(1); }, 170000).unref()
   await p.touchscreen.tap(...await spot('ned')); assert(await ev(() => GAME.s.bond.ned) > bond, 'petting counts');
   const [nx, ny] = await spot('ned'); await touch('touchStart', [{ x: nx, y: ny }]); for (let i = 1; i <= 5; i++) await touch('touchMove', [{ x: nx + i * 20, y: ny - i * 40 }]); await wait(100); await shot('walker-carried');
   assert((await spot('ned'))[1] < ny - 150, 'the pig is carried'); await touch('touchEnd', []); await wait(1200); assert(Math.abs((await spot('ned'))[1] - ny) < 3, 'and lands again');
+  await wait(300); const [tx, ty] = await spot('ned'); await touch('touchStart', [{ x: tx, y: ty }]); for (let i = 1; i <= 6; i++) { await touch('touchMove', [{ x: tx + i * 12, y: ty - i * 40 }]); await wait(12); } await touch('touchEnd', []);
+  const thrown = await ev(() => { const n = WALKERS.list.ned; return [n.vx, n.vy, n.held]; }); assert(thrown[0] > 100 && thrown[1] < -100 && !thrown[2], 'a swing throws the pig ' + thrown); await wait(250); await shot('walker-thrown'); await wait(3500);
+  assert(await ev(() => { const n = WALKERS.list.ned; return !n.vy && n.x > 0 && n.x < innerWidth && n.y > 0 && n.y < innerHeight; }), 'and it comes to rest on the screen');
   // crystals
   const laid = () => ev(() => COLORING.view.done.reduce((a, b) => a + b, 0)), cell = f => p.evaluate(f => { const v = COLORING.view, i = v.cells.findIndex((c, i) => !v.done[i] && (c === v.col) === f); return i < 0 ? null : v.xy(i); }, f);
   await p.tap('[data-p=fun]'); await wait(200); await shot('fun'); await p.tap('[data-act=coloring]'); await wait(300); await shot('book-small'); await p.tap('[data-t=pigs]'); await wait(200); await shot('book-pigs'); await p.tap('[data-t=big]'); await wait(300); await shot('book-big');

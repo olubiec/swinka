@@ -96,6 +96,7 @@
   // ---- places ----
   const P = {};
   P.garden = {
+    tops() { const hz = Math.round(S.H * .3) - 14, x = S.W / 2 + 62; return [[x - 22, x + 22, hz - 8]]; },
     layout() { const top = Math.round(S.H * .3), rows = 4, gap = Math.min(50, Math.floor((S.H - S.bottom - 30 - top - 34) / rows)); this.rows = gap; return Array.from({ length: 12 }, (_, i) => { const cx = S.W / 2 + (i % 3 - 1) * 61; return { x: cx - 28, y: top + 34 + Math.floor(i / 3) * gap, w: 56, h: 30, cx }; }); },
     draw(s, now, sky) {
       const hz = Math.round(S.H * .3) - 14, oy = hz - 52, ox = Math.round((S.W - 256) / 2), bgs = [[img['garden_' + sky.a], 1], [img['garden_' + sky.b], sky.t]];
@@ -153,6 +154,7 @@
   }
 
   P.kitchen = {
+    tops() { const L = this.layout().st; return ['pot', 'board'].map(k => [L[k].cx - 20, L[k].cx + 20, L[k].base - 20]); },
     layout() { const wall = Math.round(S.H * .33), room = S.H - S.bottom - 12 - wall, q = Math.floor(room / 3), c = S.W / 2; return { wall, st: { oven: { cx: c - 56, base: wall + 30, bx: c + 34 }, pot: { cx: c + 56, base: wall + 30 + q, bx: c - 34 }, board: { cx: c - 56, base: wall + 30 + q * 2, bx: c + 34 } }, q }; },
     draw(s, now, sky) {
       const L = this.layout(), w = L.wall, c = S.W / 2;
@@ -182,6 +184,7 @@
   };
 
   P.bistro = {
+    tops(s) { const c = S.W / 2, y = S.H - S.bottom - 40; return this.layout().t.filter((_, i) => s.tables[i].open).map(q => [q.cx - 20, q.cx + 20, q.y - 16]).concat([[c - 67, c + 67, y + 2]]); }, // where a thrown pig can land
     radio: s => s.music.player !== 'player_jukebox' || s.decor.hearth !== 'player_jukebox_on', // the chosen player stands on the counter
     LIT: { hearth: /^(fireplace|player_jukebox)_on$/, corner: /^lamp_/, lights: /^(fairy_lights_on|pendant)$/, candle: /./ },
     layout() { const wall = Math.round(S.H * .33), bottom = S.H - S.bottom - 42, q = Math.floor((bottom - wall - 6) / 3), c = S.W / 2; return { wall, bottom, q, t: Array.from({ length: 6 }, (_, i) => { const r = i >> 1, l = i % 2 === 0; return { l, cx: l ? c - 78 : c + 78, px: l ? c - 42 : c + 42, y: wall + (r + 1) * q - 2, x0: l ? 0 : c, x1: l ? c : S.W }; }) }; },
@@ -217,7 +220,7 @@
         if (t.phase === 'in') { const p = path(Math.min(1, t.e / D.WALK)); x = p[0]; y = p[1]; an = 'walk'; left = p[2] < 0; }
         if (t.phase === 'out') { if (t.e < .7 && !t.sad) an = 'happy'; else { const p = path(Math.max(0, 1 - (t.e - (t.sad ? 0 : .7)) / (D.LEAVE - .7))); x = p[0]; y = p[1]; an = 'walk'; left = p[2] > 0; } }
         if (t.phase === 'eat') an = 'eat';
-        list.push([y, () => { shadow(x, y, 20); pig(t.guest, x, y, an, left, i * .4); }]);
+        list.push([t.phase === 'in' || t.phase === 'out' ? y : q.y + 1.5, () => { shadow(x, y, 20); pig(t.guest, x, y, an, left, i * .4); }]);
         if (t.phase === 'wait') list.push([999, () => {
           const have = s.stock[t.dish] > 0, up = have && !S.still ? Math.round(Math.abs(Math.sin(T * 4 + i)) * 2) : 0, bx = q.l ? q.cx + 5 : q.cx - 5, by = q.y - 27 - up;
           bubble(bx, by, 30, 29, have ? '#e3eab4' : '#fbf0d9'); spr('dish_' + t.dish, bx - 11, by - 27); const p = Math.max(0, t.left / C.patience(s)); bar(bx - 11, by - 7, 22, Math.min(1, p), p > .5 ? '#97a569' : p > .25 ? '#e9c871' : '#b8604a');

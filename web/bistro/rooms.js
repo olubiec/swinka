@@ -109,8 +109,8 @@
   C.stepRooms = (s, dt) => { s.wishT = s.wishT || {}; for (const id of C.team(s)) { if (s.wish[id]) continue; s.wishT[id] = (s.wishT[id] || 0) + dt; if (s.wishT[id] >= D.ROOM.wishEvery) C.makeWish(s, id); } };
 
   // ---- the live room: physics and pigs, never saved ----
-  const G = 620, PIG = 12, rnd = (a, b) => a + C.rnd() * (b - a);
-  R.live = (s, id) => { const room = C.room(s, id); return { id, room, body: {}, guests: 20, pigs: [mkPig(id, R.width(room) / 2 - 20, 86)] }; };
+  const G = 620, PIG = 12, T = D.TOSS, rnd = (a, b) => a + C.rnd() * (b - a);
+  R.live = (s, id) => { const room = C.room(s, id); return { id, room, body: {}, late: [], guests: 20, pigs: [mkPig(id, R.width(room) / 2 - 20, 86)] }; };
   const mkPig = (id, x, d) => ({ id, x, d, z: 0, vz: 0, dir: 1, act: 'idle', left: 1.5, path: null, on: null, then: null, hidden: false, held: false });
   const body = (L, o) => L.body[o.u] || (L.body[o.u] = { z: 0, vz: 0, vx: 0, vd: 0, a: 0, held: false });
   R.body = body;
@@ -152,15 +152,44 @@
   };
   // The nearest free place on the floor.
   R.free = (L, x, d) => { let best = null, far = 1e9; if (!blocked(L, x, d)) return [x, d]; for (let i = PIG; i <= R.width(L.room) - PIG; i += 4) for (let j = 6; j < 99; j += 3) { const q = Math.hypot(i - x, (j - d) * 1.9); if (q < far && !blocked(L, i, j)) { far = q; best = [i, j]; } } return best || [x, d]; };
-  // Lets go of a carried pig: it falls onto the seat below, or onto the floor.
+  // The height of the place on top of a thing: a seat or a table top. Null = nobody can stand there.
+  const surface = f => f.seat != null ? f.seat : f.top != null ? f.top : null;
+  R.surface = surface;
+  const over = (i, x, d) => { const f = F[i.id]; return Math.abs(i.x - x) < f.w / 2 + 4 && d > i.d - f.dp - 6 && d < i.d + 7; };
+  const taken = (L, i, p) => L.pigs.some(o => o !== p && o.on === i.u) || L.room.items.some(o => o !== i && R.under(L.room, o) === i);
+  // The pig comes down on a thing: beds, seats and houses are used, on a table it just stands for a while.
+  function perch(L, p, i, ev) {
+    const f = F[i.id]; p.vx = p.vd = 0; if (f.seat != null || f.use === 'hide') { const z = p.z; R.begin(L, p, i, ev); p.vz = 0; p.z = Math.max(z, (f.seat || 0) + 1); return; }
+    p.on = i.u; p.d = i.d; const m = Math.max(0, f.w / 2 - 8); p.x = clamp(p.x, i.x - m, i.x + m); p.z = Math.max(p.z, f.top + 1); p.vz = 0; act(p, 'idle', rnd(4, 8));
+  }
+  // Throws a carried pig. Speeds in art pixels per second: along the wall, towards the front, up.
+  R.toss = (L, p, vx, vd, vz) => { p.held = false; p.path = null; p.then = null; p.chase = null; p.on = null; p.hidden = false; p.spin = 0; p.fly = true; p.vx = clamp(vx, -T.maxX, T.maxX); p.vd = clamp(vd, -T.maxD, T.maxD); p.vz = clamp(vz, -T.maxZ, T.maxZ); if (Math.abs(vx) > 5) p.dir = vx < 0 ? -1 : 1; act(p, 'pop', 1); };
+  // A thrown pig: flies, bounces off walls and furniture, lands on what is below, slides to a stop.
+  function fly(L, p, dt, ev) {
+    const x0 = p.x, d0 = p.d, z0 = p.z, w = R.width(L.room), knock = v => { if (Math.abs(v) > 60) ev.push({ type: 'bounce', v: Math.abs(v), pig: 1 }); };
+    p.vz -= G * dt; p.z += p.vz * dt; p.x += p.vx * dt; p.d += p.vd * dt;
+    if (p.x < PIG || p.x > w - PIG) { const e = p.x < PIG ? PIG : w - PIG; p.x = clamp(e - (p.x - e) * T.wall, PIG, w - PIG); knock(p.vx); p.vx *= -T.wall; }
+    if (p.d < 6 || p.d > 99) { p.d = clamp(p.d, 6, 99); p.vd *= -T.wall; }
+    if (p.vz < 0) { const i = L.room.items.find(q => { const h = surface(F[q.id]); return h != null && solid(F[q.id]) && z0 >= h && p.z <= h && over(q, p.x, p.d) && !body(L, q).held && !taken(L, q, p); }); if (i) { const v = -p.vz; p.fly = false; p.z = surface(F[i.id]); ev.push({ type: 'land', x: p.x, d: p.d, v, z: p.z, pig: 1 }); perch(L, p, i, ev); return; } }
+    for (const q of L.room.items) { // the side of a thing
+      const f = F[q.id], h = surface(f), m = PIG - 4; if (p.z >= (h == null ? f.h : h) - 1 || !inside(q, p.x, p.d, m) || inside(q, x0, d0, m) || body(L, q).held) continue;
+      if (!inside(q, x0, p.d, m)) { p.x = x0; knock(p.vx); p.vx *= -T.wall; } else { p.d = d0; p.vd *= -T.wall; }
+    }
+    if (p.z > 0) return;
+    const v = -p.vz; p.z = 0; if (v > 30) ev.push({ type: 'land', x: p.x, d: p.d, v, pig: 1 });
+    const home = v > 30 && L.room.items.find(q => F[q.id].use === 'hide' && over(q, p.x, p.d) && !taken(L, q, p)); if (home) { p.fly = false; perch(L, p, home, ev); return; }
+    p.hard = Math.max(p.hard || 0, v); p.vz = v > T.hop ? v * T.bounce : 0; const k = Math.exp(-T.slide * dt); p.vx *= v > T.hop ? .6 : k; p.vd *= v > T.hop ? .6 : k;
+    if (p.vz || Math.hypot(p.vx, p.vd) > 14) return;
+    p.fly = false; p.vx = p.vd = 0; [p.x, p.d] = R.free(L, p.x, p.d); if (p.hard > T.hard) act(p, 'front', 1.8); else act(p, 'happy', 1.2); p.hard = 0; // a hard landing makes it look around, a soft one is fun
+  }
+  // Lets go of a carried pig: it falls onto the seat or the table below, or onto the floor.
   R.drop = (L, p, ev) => {
-    p.held = false; p.vz = 0; p.path = null; p.then = null; p.on = null; act(p, 'idle', 1);
-    const i = L.room.items.find(q => (F[q.id].seat != null || F[q.id].use === 'hide') && Math.abs(q.x - p.x) < F[q.id].w / 2 + 4 && p.d > q.d - F[q.id].dp - 6 && p.d < q.d + 7 && !L.pigs.some(o => o !== p && o.on === q.u));
-    if (i) { const z = p.z; R.begin(L, p, i, ev); p.vz = 0; p.z = Math.max(z, (F[i.id].seat || 0) + 4); return; }
+    p.held = false; p.vz = 0; p.path = null; p.then = null; p.on = null; p.fly = false; act(p, 'idle', 1);
+    const i = L.room.items.find(q => solid(F[q.id]) && (surface(F[q.id]) != null || F[q.id].use === 'hide') && over(q, p.x, p.d) && !taken(L, q, p)); if (i) { perch(L, p, i, ev); return; }
     [p.x, p.d] = R.free(L, p.x, p.d);
   };
   // After furniture moved: pigs under it step aside.
-  R.nudge = L => { for (const p of L.pigs) { if (p.held) continue; p.path = null; p.then = null; if (p.on == null) { if (p.act === 'walk') act(p, 'idle', .6); [p.x, p.d] = R.free(L, p.x, p.d); } } };
+  R.nudge = L => { for (const p of L.pigs) { if (p.held || p.fly) continue; p.path = null; p.then = null; if (p.on == null) { if (p.act === 'walk') act(p, 'idle', .6); [p.x, p.d] = R.free(L, p.x, p.d); } } };
   const PLAN = ['walk', 'walk', 'use', 'use', 'use', 'toy', 'idle', 'happy', 'pop', 'front'];
   function think(L, p) {
     if (p.guest && L.guestLeft <= 0) { if (R.walk(L, p, 28, 8, { out: 1 })) return; }
@@ -174,9 +203,9 @@
   }
   R.chase = (p, u, tries) => { p.chase = u; p.tries = tries; };
   function stepPig(L, p, dt, ev) {
-    if (p.held) { p.vz = 0; return; }
+    if (p.held) { p.vz = 0; return; } if (p.fly) { fly(L, p, dt, ev); return; }
     const seat = p.on == null ? null : L.room.items.find(i => i.u === p.on); if (p.on != null && (!seat || body(L, seat).held)) { off(p); p.vz = 0; act(p, 'pop', .6); }
-    const base = p.on != null && seat ? F[seat.id].seat || 0 : 0;
+    const base = p.on != null && seat ? surface(F[seat.id]) || 0 : 0;
     if (p.z > base || p.vz > 0) {
       p.vz -= G * dt; p.z += p.vz * dt;
       if (p.z <= base && p.vz <= 0) { const v = -p.vz; p.z = base; p.vz = 0; ev.push({ type: 'land', x: p.x, d: p.d, v, pig: 1 }); if (p.act === 'hop' && p.left > 0) p.vz = 215; }
@@ -199,26 +228,27 @@
   function kick(L, p, b, ev) { const o = body(L, b), way = Math.sign(b.x - p.x) || p.dir; p.dir = way; o.vx = way * rnd(90, 170); o.vd = rnd(-22, 22); o.vz = rnd(90, 170); p.path = null; p.then = null; act(p, 'happy', .7); ev.push({ type: 'kick', who: p.id, x: b.x, d: b.d }); }
   function stepItem(L, i, dt, ev) {
     const f = F[i.id], o = body(L, i); if (f.kind === 'wall' || f.kind === 'rug' && !o.z) { if (o.z) o.z = 0; return; } if (o.held) return;
-    const u = R.under(L.room, i), base = u ? F[u.id].top + body(L, u).z : 0;
+    const u = f.kind === 'toy' ? L.room.items.find(q => solid(F[q.id]) && surface(F[q.id]) != null && !body(L, q).held && Math.abs(q.x - i.x) < F[q.id].w / 2 && i.d > q.d - F[q.id].dp - 2 && i.d < q.d + 3 && o.z >= surface(F[q.id]) - 1) : R.under(L.room, i), base = u ? (f.kind === 'toy' ? surface(F[u.id]) : F[u.id].top + body(L, u).z) : 0;
+    o.on = u ? u.u : null; if (f.kind === 'toy' && u && o.z <= base + .5 && Math.abs(o.vx) < 30) o.vx = (i.x < u.x ? -1 : 1) * 34; // a ball does not stay on a table, it rolls off
     if (o.z > base || o.vz > 0) {
       o.vz -= G * dt; o.z += o.vz * dt;
       if (o.z <= base) { const v = -o.vz; o.z = base; o.vz = v > 60 ? v * (f.kind === 'toy' ? .62 : f.kind === 'small' ? .3 : .2) : 0; if (v > 30) ev.push({ type: 'land', x: i.x, d: i.d, v, item: i.id, z: base }); o.hit = .16; }
     } else o.z = base;
     if (o.hit > 0) o.hit -= dt;
     if (f.kind !== 'toy') return;
-    const w = R.width(L.room), ground = o.z <= .5, x0 = i.x, d0 = i.d;
+    const w = R.width(L.room), ground = o.z <= base + .5, x0 = i.x, d0 = i.d;
     i.x += o.vx * dt; i.d += o.vd * dt; o.a += o.vx * dt / f.r;
     const k = Math.exp(-(ground ? 1.5 : .2) * dt); o.vx *= k; o.vd *= k; if (ground && Math.abs(o.vx) < 4) o.vx = 0; if (ground && Math.abs(o.vd) < 2) o.vd = 0;
     if (i.x < f.r + 2 || i.x > w - f.r - 2) { i.x = clamp(i.x, f.r + 2, w - f.r - 2); if (Math.abs(o.vx) > 40) ev.push({ type: 'bounce', v: Math.abs(o.vx) }); o.vx *= -.7; }
     if (i.d < 5 || i.d > 99) { i.d = clamp(i.d, 5, 99); o.vd *= -.7; }
-    for (const q of L.room.items) if (o.z < F[q.id].h && inside(q, i.x, i.d, f.r - 1) && !body(L, q).held) {
+    for (const q of L.room.items) if (o.z < (surface(F[q.id]) == null ? F[q.id].h : surface(F[q.id]) - 1) && inside(q, i.x, i.d, f.r - 1) && !body(L, q).held) {
       const m = F[q.id];
       if (!inside(q, x0, i.d, f.r - 1)) { i.x = x0; if (Math.abs(o.vx) > 40) ev.push({ type: 'bounce', v: Math.abs(o.vx) }); o.vx *= -.6; } else if (!inside(q, i.x, d0, f.r - 1)) { i.d = d0; o.vd *= -.6; }
       else { i.x += (Math.sign(i.x - q.x) || 1) * 60 * dt; if (i.x < f.r + 2 || i.x > w - f.r - 2) i.d = q.d + 3 <= 99 ? q.d + 3 : Math.max(5, q.d - m.dp - 2); }
     }
   }
   R.step = (s, L, dt, away) => {
-    const ev = []; let left = Math.min(dt, .1);
+    const ev = L.late.splice(0); let left = Math.min(dt, .1);
     const me = L.pigs.find(p => p.id === L.id && !p.guest); if (away && me) L.pigs = L.pigs.filter(p => p !== me); if (!away && !me) L.pigs.unshift(mkPig(L.id, 30, 10));
     while (left > 1e-6) {
       const h = Math.min(1 / 60, left); left -= h;
