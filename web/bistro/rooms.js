@@ -167,7 +167,7 @@
     if (p.chase && L.room.items.some(i => i.u === p.chase)) { const b = L.room.items.find(i => i.u === p.chase); if (p.tries-- > 0 && R.walk(L, p, b.x, b.d, { kick: b.u })) return; }
     p.chase = null;
     const k = PLAN[Math.floor(C.rnd() * PLAN.length)];
-    if (k === 'use') { const l = L.room.items.filter(i => F[i.id].use && !L.pigs.some(q => q.on === i.u)); if (l.length && R.use(L, p, l[Math.floor(C.rnd() * l.length)])) return; }
+    if (k === 'use') { const l = L.room.items.filter(i => F[i.id].use && !(i.l && F[i.id].use === 'warm') && !L.pigs.some(q => q.on === i.u)); if (l.length && R.use(L, p, l[Math.floor(C.rnd() * l.length)])) return; }
     if (k === 'toy') { const l = L.room.items.filter(i => F[i.id].kind === 'toy'); if (l.length) { R.chase(p, l[Math.floor(C.rnd() * l.length)].u, 3); p.left = 0; return; } }
     if (k === 'walk') for (let n = 0; n < 6; n++) { const x = rnd(20, R.width(L.room) - 20), d = rnd(12, 98); if (!blocked(L, x, d) && R.walk(L, p, x, d)) return; }
     act(p, ['happy', 'pop', 'front'].includes(k) ? k : 'idle', rnd(1.2, 3));

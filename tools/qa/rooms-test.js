@@ -4,7 +4,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const C = require('../../web/bistro/core.js'), D = require('../../web/bistro/furniture.js'), R = require('../../web/bistro/rooms.js'), F = D.FURNITURE;
 let seed = 11; C.rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const T0 = 1e12, atlas = JSON.parse(fs.readFileSync(path.join(__dirname, '../../web/bistro/assets/atlas.js'), 'utf8').split('= ')[1].replace(/;\s*$/, '')).s;
-const rich = () => { const s = C.newState(T0); s.level = 20; s.coins = 1e6; for (const p of Object.keys(D.STAFF)) assert(C.hire(s, p)); return s; };
+const rich = () => { const s = C.newState(T0); s.since = T0 - 200 * 864e5; s.level = 20; s.coins = 1e6; for (const p of Object.keys(D.STAFF)) assert(C.hire(s, p)); return s; };
 const overlap = r => r.items.some(a => r.items.some(b => a !== b && F[a.id].kind === 'floor' && F[b.id].kind === 'floor' && Math.abs(a.x - b.x) < (F[a.id].w + F[b.id].w) / 2 - .01 && a.d - F[a.id].dp < b.d - .01 && b.d - F[b.id].dp < a.d - .01));
 
 for (const f in F) { assert(f === 'window' || atlas[f], 'sprite ' + f); assert(D.FURN_CATS[F[f].cat], f); if (f !== 'window') assert(atlas[f][2] / (F[f].n || 1) >= F[f].w - 2, f + ' is narrower than its footprint'); }
@@ -40,7 +40,8 @@ for (const g of D.ROOM.friendGift) assert(F[g]);
 }
 { // an hour in every room: pigs use everything, nobody is lost inside the furniture
   const s = rich(), used = {}; for (const f of Object.keys(F).filter(f => !F[f].own)) { s.box[f] = 1; }
-  const ids = Object.keys(D.STAFF); ids.forEach(p => { C.growRoom(s, p); C.growRoom(s, p); }); let k = 0; for (const f of Object.keys(s.box)) for (let n = 0; n < 5; n++) if (C.place(s, ids[(k++) % 4], f, C.rnd() * 420, C.rnd() * 100)) break;
+  const ids = Object.keys(D.STAFF); ids.forEach(p => { C.growRoom(s, p); C.growRoom(s, p); }); let k = 0; for (const f of Object.keys(s.box)) for (let n = 0; n < 40; n++) if (C.place(s, ids[(k++) % 4], f, C.rnd() * 420, C.rnd() * 100)) break;
+  s.box.water = 1; assert(C.place(s, 'racuch', 'water', 120, 10)); // in a crowded room nobody may get to it within the hour
   let guests = 0;
   for (const id of ids) {
     const L = R.live(s, id); assert(!overlap(s.rooms[id])); let still = 0, lx = 0;

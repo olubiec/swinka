@@ -4,7 +4,7 @@
   const D = typeof module !== 'undefined' ? require('./data.js') : root.DATA;
   // Sizes: w = width in art pixels, dp = depth on the floor (the floor is 100 deep), h = height for balls to bounce off.
   // top = things can stand on it at that height. seat = height at which a pig sits. use = what a pig does with it.
-  // light = [height, radius, colour]. n = animation frames. Kinds: floor, small, toy, rug, wall.
+  // light = height of the bulb (how it shines is D.LIGHTS in data.js). n = animation frames. Kinds: floor, small, toy, rug, wall.
   const F = D.FURNITURE = {}, add = (cat, kind, list) => { for (const [id, name, price, level, cosy, more] of list) F[id] = Object.assign({ name, cat, kind, price, level, cosy }, more); };
   const NEST = { w: 54, dp: 13, h: 14, use: 'sleep', seat: 9 }, SOFA = { w: 62, dp: 12, h: 30, use: 'sit', seat: 15 }, CHAIR = { w: 40, dp: 12, h: 30, use: 'sit', seat: 15 };
   add('bed', 'floor', [
@@ -32,22 +32,25 @@
     ['sig_james', 'Star tent', 0, 1, 8, { w: 54, dp: 15, h: 50, use: 'hide', own: 'james' }], ['sig_racuch', 'Hop pad', 0, 1, 8, { w: 58, dp: 14, h: 20, use: 'hop', seat: 18, own: 'racuch' }]]);
   add('play', 'toy', [['ball', 'Ball', 25, 1, 2, { w: 14, r: 7 }], ['ball_yarn', 'Yarn ball', 35, 2, 2, { w: 14, r: 7 }], ['ball_hay', 'Hay ball', 45, 3, 3, { w: 16, r: 8 }]]);
   add('light', 'floor', [
-    ['lamp_floor_on', 'Floor lamp', 90, 1, 3, { w: 14, dp: 5, h: 28, light: [24, 62] }], ['lamp_mushroom_on', 'Mushroom lamp', 130, 3, 4, { w: 16, dp: 5, h: 18, light: [14, 50, '255,170,120'] }],
-    ['lamp_star_on', 'Star lamp', 180, 4, 4, { w: 14, dp: 5, h: 28, light: [26, 56] }], ['lamp_arc_on', 'Arc lamp', 240, 5, 5, { w: 28, dp: 6, h: 44, light: [32, 72] }],
-    ['fireplace_on', 'Fireplace', 700, 7, 12, { w: 46, dp: 9, h: 44, n: 4, light: [14, 84, '255,150,70'], use: 'warm' }]]);
-  add('light', 'small', [['candle_on', 'Candle', 20, 1, 1, { w: 10, n: 4, light: [10, 34] }], ['lamp_salt_on', 'Salt lamp', 80, 3, 2, { w: 12, n: 4, light: [8, 40, '255,160,140'] }], ['lamp_lava_on', 'Lava lamp', 120, 5, 3, { w: 12, n: 4, light: [16, 44, '255,150,120'] }]]);
+    ['lamp_floor_on', 'Floor lamp', 90, 1, 3, { w: 14, dp: 5, h: 28, light: 24 }], ['lamp_mushroom_on', 'Mushroom lamp', 130, 3, 4, { w: 16, dp: 5, h: 18, light: 14 }],
+    ['lamp_star_on', 'Star lamp', 180, 4, 4, { w: 14, dp: 5, h: 28, light: 26 }], ['lamp_arc_on', 'Arc lamp', 240, 5, 5, { w: 28, dp: 6, h: 44, light: 32 }],
+    ['fireplace_on', 'Fireplace', 700, 7, 12, { w: 46, dp: 9, h: 44, n: 4, light: 14, use: 'warm' }], ['brazier_on', 'Brazier', 150, 4, 3, { w: 14, dp: 5, h: 14, n: 4, light: 11 }], ['torch_on', 'Torch', 110, 4, 3, { w: 8, dp: 4, h: 28, n: 4, light: 24 }]]);
+  add('light', 'small', [['candle_on', 'Candle', 20, 1, 1, { w: 10, n: 4, light: 10 }], ['lamp_oil_on', 'Oil lamp', 55, 2, 2, { w: 10, n: 4, light: 9 }], ['lamp_salt_on', 'Salt lamp', 80, 3, 2, { w: 12, n: 4, light: 8 }], ['lamp_lava_on', 'Lava lamp', 120, 5, 3, { w: 12, n: 4, light: 16 }]]);
   add('plant', 'floor', [['plant_big', 'Monstera', 110, 2, 4, { w: 30, dp: 7, h: 40 }], ['plant_lemon', 'Lemon tree', 170, 4, 5, { w: 28, dp: 7, h: 40 }]]);
   add('plant', 'small', [['plant_fern', 'Fern', 20, 1, 1, { w: 12 }], ['plant_cactus', 'Cactus', 25, 1, 1, { w: 12 }], ['plant_flowers', 'Tulips', 30, 2, 2, { w: 12 }]]);
-  add('small', 'small', [['plush', 'Carrot plush', 40, 1, 2, { w: 16 }], ['books', 'Books', 30, 1, 1, { w: 16 }], ['player_gramophone_on', 'Gramophone', 320, 6, 6, { w: 30, n: 4, use: 'music' }]]);
+  add('small', 'small', [['plush', 'Carrot plush', 40, 1, 2, { w: 16 }], ['books', 'Books', 30, 1, 1, { w: 16 }]]);
+  add('music', 'small', [['player_turntable_on', 'Turntable', 60, 1, 3, { w: 26, n: 4, use: 'music' }], ['player_portable_on', 'Portable player', 120, 2, 3, { w: 26, n: 4, use: 'music' }], ['player_gramophone_on', 'Gramophone', 320, 6, 6, { w: 30, n: 4, use: 'music' }],
+    ['player_cassette_on', 'Cassette deck', 450, 6, 6, { w: 28, n: 4, use: 'music' }], ['player_boombox_on', 'Boombox', 700, 7, 7, { w: 30, n: 4, use: 'music', light: 8 }]]);
+  add('music', 'floor', [['player_jukebox_on', 'Jukebox', 1200, 8, 12, { w: 28, dp: 8, h: 30, n: 4, use: 'music', light: 18 }]]);
   add('rug', 'rug', [
     ['rug_oval', 'Brick oval', 80, 1, 3, { w: 84, dp: 17 }], ['rug_oval_moss', 'Moss oval', 80, 2, 3, { w: 84, dp: 17 }], ['rug_oval_dusk', 'Dusk oval', 80, 2, 3, { w: 84, dp: 17 }],
     ['rug_flower', 'Flower', 100, 3, 4, { w: 68, dp: 17 }], ['rug_long', 'Stripes', 120, 3, 4, { w: 88, dp: 16 }], ['rug_love', 'Hearts', 180, 5, 5, { w: 94, dp: 18 }]]);
   add('wall', 'wall', [
     ['window', 'Window', 90, 1, 4, { w: 32, hh: 32 }], ['window_round', 'Round window', 150, 3, 5, { w: 34, hh: 38 }], ['shelf_wall', 'Treasure shelf', 110, 2, 4, { w: 46, hh: 26 }],
     ['frame_big', 'Crystal picture', 60, 1, 4, { w: 38, hh: 32 }], ['picture_carrot', 'Carrot print', 25, 1, 1, { w: 16, hh: 16 }], ['picture_pig', 'Portrait', 35, 1, 2, { w: 16, hh: 16 }], ['picture_sunset', 'Sunset', 45, 2, 2, { w: 16, hh: 16 }],
-    ['wall_clock', 'Clock', 40, 1, 2, { w: 14, hh: 16 }], ['hanging_planter', 'Hanging plant', 50, 2, 2, { w: 14, hh: 16 }], ['lantern_paper_on', 'Paper lantern', 80, 3, 3, { w: 14, hh: 16, light: [8, 46, '255,170,90'] }],
+    ['wall_clock', 'Clock', 40, 1, 2, { w: 14, hh: 16 }], ['hanging_planter', 'Hanging plant', 50, 2, 2, { w: 14, hh: 16 }], ['fairy_lights_on', 'Fairy lights', 110, 2, 4, { w: 48, hh: 16, n: 4, light: 8 }], ['lantern_paper_on', 'Paper lantern', 80, 3, 3, { w: 14, hh: 16, light: 8 }],
     ['garland', 'Bunting', 60, 1, 3, { w: 58, hh: 17 }], ['garland_leaf', 'Leaf garland', 90, 3, 3, { w: 58, hh: 17 }], ['water', 'Water bottle', 40, 1, 2, { w: 12, hh: 32, use: 'drink', low: 1 }]]);
-  D.FURN_CATS = { bed: 'Beds', seat: 'Seats', table: 'Tables', care: 'Food and bath', play: 'Play', light: 'Lights', plant: 'Plants', small: 'Little things', wall: 'Wall', rug: 'Rugs', wallpaper: 'Wallpaper', floor: 'Floor', size: 'Room size' };
+  D.FURN_CATS = { bed: 'Beds', seat: 'Seats', table: 'Tables', care: 'Food and bath', play: 'Play', light: 'Lights', music: 'Music', plant: 'Plants', small: 'Little things', wall: 'Wall', rug: 'Rugs', wallpaper: 'Wallpaper', floor: 'Floor', size: 'Room size' };
   // [name, price, cosy]
   D.SKINS = {
     wallpaper: { wall_pig_kuki: ['Meadow', 70, 2], wall_pig_ned: ['Peach', 70, 2], wall_pig_james: ['Night stars', 120, 3], wall_pig_glen: ['Plum dots', 90, 2], wall_pig_racuch: ['Clouds', 90, 2], wallpaper_cream: ['Oat cream', 30, 1], wall_bedroom_1: ['Rose buds', 80, 2], wall_bedroom_3: ['Moss leaves', 80, 2], wall_bedroom_4: ['Brick', 60, 1], wall_playroom_3: ['Pink hearts', 140, 3], wallpaper_mint: ['Mint stripes', 110, 2], wallpaper_peach: ['Hay gold', 110, 2], wallpaper_lilac: ['Plum diamonds', 220, 4], wallpaper_night: ['Starry night', 320, 5] },

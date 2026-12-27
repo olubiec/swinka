@@ -8,6 +8,10 @@ The whole game, for phone, browser and the Windows app. No build step: open `ind
 | `core.js` | Rules without a screen (also runs in node), save checking, offline earnings |
 | `furniture.js` | The rooms in numbers: furniture, wallpapers, floors, first look of each room |
 | `rooms.js` | The rooms without a screen (also runs in node): placing, physics, pigs finding their way, cosiness, wishes |
+| `records.js` | Records, players and how each player sounds |
+| `daily.js` | Weather, present of the day, tricks, trophies, diary: numbers, texts and rules (also runs in node) |
+| `light.js` | Lamps: glow, flicker, shadows. Colours and sizes are `D.LIGHTS` in `data.js` |
+| `music.js` | The record player: composes the tune of every record, plays it through the chosen player |
 | `room-scene.js` | The rooms on the screen: drawing, touch, decorating mode |
 | `scene.js` | Drawing of garden, kitchen and bistro, light, particles, hit areas |
 | `game.js` | HUD, sheets, touch, loop. Save key `cuy-bistro-1` in localStorage |
@@ -21,8 +25,10 @@ The whole game, for phone, browser and the Windows app. No build step: open `ind
 
 New crystal picture: draw it in `tools/art/crystals/drawings.js`, then run `node tools/art/crystals/build.js preview.png` and look at the preview.
 
+When a pig arrives: `D.ARRIVALS` in `data.js`, in real days since the game was started. The order is the order of `D.STAFF`.
+
 New furniture: draw it in `tools/art/rooms_art.py`, run `python3 tools/art/bistro_art.py`, add one line to `furniture.js`.
 
 Checks: `node tools/qa/bistro-test.js`, `node tools/qa/rooms-test.js`, `node tools/qa/web-smoke.js [folder for screenshots]`.
 
-Music: "Exploring Town" by Spring Spring (CC0). Font: Jersey 20 (OFL, `assets/OFL.txt`). Sounds: `assets/LICENSES/sounds.md` in the repository root.
+Music: "Exploring Town" by Spring Spring (CC0) is the record "Morning in the hay"; the other 23 are composed by `music.js` while they play. Font: Jersey 20 (OFL, `assets/OFL.txt`). Sounds: `assets/LICENSES/sounds.md` in the repository root.

@@ -5,6 +5,7 @@ const C = require('../../web/bistro/core.js'), D = require('../../web/bistro/dat
 let seed = 7; C.rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const T0 = 1e12;
 const atlas = fs.readFileSync(path.join(__dirname, '../../web/bistro/assets/atlas.js'), 'utf8');
+const LONG = 200 * 864e5, grown = () => { const s = C.newState(T0); s.since = T0 - LONG; return s; }; // everybody has already arrived
 const has = n => atlas.includes(`"${n}":[`);
 
 for (const d in D.DISHES) {                                    // every dish can really be made at its level
@@ -29,17 +30,49 @@ for (const g in D.GUESTS) assert(D.DISHES[D.GUESTS[g].fav], 'favourite of ' + g)
   for (const raw of [null, 5, 'x', [], {}, { coins: -5, level: 'a', plots: 3, stations: [], decor: { rug: 'rug_heart' } }, { coins: NaN, tables: [null, 1], art: { a: 1 }, stations: { pot: { lv: 99, jobs: [{ dish: 'nope' }, { dish: 'garden_salad' }] } } }]) {
     const s = C.load(raw, T0); C.tick(s, T0 + 1000); assert(s.coins >= 0 && s.decor.rug === C.newState(T0).decor.rug && s.stations.pot.jobs.length === 0 && s.stations.pot.lv <= 5);
   }
-  const s = C.newState(T0); s.level = 9; s.coins = 5e4; for (const p of ['kuki', 'ned', 'james']) assert(C.hire(s, p)); C.decorate(s, 'rug', 'rug_heart'); C.plant(s, 0, 'carrot', T0);
+  const s = grown(); s.level = 9; s.coins = 5e4; for (const p of ['kuki', 'ned', 'james']) assert(C.hire(s, p)); C.decorate(s, 'rug', 'rug_heart'); C.plant(s, 0, 'carrot', T0);
   const r = C.load(JSON.parse(JSON.stringify(s)), T0); assert.strictEqual(r.coins, s.coins); assert.strictEqual(r.decor.rug, 'rug_heart'); assert.strictEqual(r.plots[0].crop, 'carrot'); assert.strictEqual(r.staff.james, 1);
 }
 { // clock moved back, and a night away
   const s = C.newState(T0); C.plant(s, 0, 'carrot', T0); C.tick(s, T0 - 1e7); assert(C.growth(s.plots[0], T0 - 1e7 + 9000) >= 1);
   const n = C.newState(T0); assert.deepStrictEqual(C.tick(n, T0 + 9e6), []);
-  n.level = 6; n.coins = 1000; for (const p of ['kuki', 'ned', 'james']) assert(C.hire(n, p)); const c = n.coins; const ev = C.tick(n, T0 + 9e7); assert.strictEqual(ev[0].type, 'offline'); assert(n.coins > c);
+  n.level = 6; n.coins = 1000; n.since = T0 - LONG; for (const p of ['kuki', 'ned', 'james']) assert(C.hire(n, p)); const c = n.coins; const ev = C.tick(n, T0 + 9e7); assert.strictEqual(ev[0].type, 'offline'); assert(n.coins > c);
+}
+{ // the calendar of arrivals: order, dates, the countdown, the door
+  const day = 864e5, s = C.newState(T0); s.level = 1; s.coins = 1e6; assert.deepStrictEqual(D.ARRIVALS, { kuki: 0, ned: 0, james: 90, glen: 105, racuch: 130 });
+  assert.strictEqual(C.countdown(100.5 * day), '100d 12h 0m'); assert.strictEqual(C.countdown(day - 1000), '23h 59m'); assert.strictEqual(C.countdown(5000), '<1m'); for (const x of [0, -5, NaN, undefined, Infinity]) assert.strictEqual(C.countdown(x), 'Ready');
+  assert(!C.hire(s, 'ned')); s.level = 4; assert(!C.hire(s, 'ned'), 'Kuki first'); assert(C.hire(s, 'kuki') && C.hire(s, 'ned')); assert(!C.hire(s, 'james')); assert.strictEqual(C.atDoor(s), null);
+  C.tick(s, T0 + 90 * day - 1000); assert(!C.hire(s, 'james'), 'a second too early'); const ev = C.tick(s, T0 + 90 * day); assert.strictEqual(ev.filter(e => e.type === 'arrive' && e.who === 'james').length, 1); assert.strictEqual(C.atDoor(s), 'james');
+  assert(!C.tick(s, T0 + 91 * day).some(e => e.type === 'arrive'), 'told once'); C.tick(s, T0 + 131 * day); assert(!C.hire(s, 'racuch') && !C.hire(s, 'glen'), 'nobody jumps the queue'); const c = s.coins; assert(C.hire(s, 'james')); assert.strictEqual(c - s.coins, 100); assert(C.hire(s, 'glen') && C.hire(s, 'racuch')); assert.strictEqual(C.nextPig(s), null);
+  // an old save keeps its pigs, and its clock starts now
+  const old = JSON.parse(JSON.stringify(s)); delete old.since; delete old.staff.racuch; const q = C.load(old, T0 + 500 * day); assert.strictEqual(q.since, T0 + 500 * day); assert(q.staff.james && q.staff.glen); assert(!C.canHire(q, 'racuch')); assert.strictEqual(C.load({ since: 'x' }, T0).since, T0); assert.strictEqual(C.load({ since: T0 * 5 }, T0).since, T0);
+}
+{ // records, players, lamps
+  const ids = Object.keys(D.RECORDS), s = C.newState(T0); assert.strictEqual(ids.length, 24); assert.strictEqual(Object.keys(D.PLAYERS).length, 6);
+  for (const r of ids) assert(has('rec_' + r) && has('album_' + r) && D.SERIES[D.RECORDS[r].series], r); for (const p of Object.keys(D.PLAYERS)) assert(has(p) && has(p + '_on') && D.FURNITURE[p + '_on'].use === 'music', p);
+  assert.strictEqual(C.nextRecord(s, 1), 's1_poranek'); assert(!C.buyRecord(s, 's4_disco')); s.coins = 600; assert(C.buyRecord(s, 's4_disco')); assert.strictEqual(s.coins, 100); assert(!C.buyRecord(s, 's4_disco'), 'once'); assert(C.buyRecord(s, 's2_rosa'));
+  assert.strictEqual(C.nextRecord(s, 1), 's2_rosa'); assert.strictEqual(C.nextRecord(s, -1), 's4_disco'); s.music.shuffle = true; for (let i = 0; i < 20; i++) assert(C.nextRecord(s, 1) !== 's1_poranek' && s.records[C.nextRecord(s, 1)]);
+  assert.deepStrictEqual(C.players(s), ['player_turntable']); s.box.player_boombox_on = 1; s.music = { rec: 's4_disco', player: 'player_boombox', vol: .2, shuffle: true, repeat: true }; s.dark = { path: 1 }; const q = C.load(JSON.parse(JSON.stringify(s)), T0); assert.deepStrictEqual(q.music, s.music); assert.deepStrictEqual(q.records, s.records); assert.deepStrictEqual(q.dark, s.dark);
+  const bad = C.load({ music: { rec: 's4_taniec', player: 'player_jukebox', vol: -3 }, records: { hack: 1 }, dark: { roof: 1 }, told: 7 }, T0); assert.strictEqual(bad.music.rec, 's1_poranek'); assert.strictEqual(bad.music.player, 'player_turntable'); assert.strictEqual(bad.music.vol, .5); assert.deepStrictEqual(bad.records, { s1_poranek: 1 }); assert.deepStrictEqual(bad.dark, {});
+  // every lamp that can be bought shines and can be switched off
+  for (const f of Object.keys(D.FURNITURE)) if (D.FURNITURE[f].light) { const n = f.replace('_on', ''); assert(D.LIGHTS[n], 'light of ' + n); assert(has(n) || n === 'campfire', 'off picture of ' + n); }
+  for (const l of Object.keys(D.LIGHTS)) { const x = D.LIGHTS[l]; assert(x.r > 0 && x.r <= 160 && x.k > 0 && x.k <= 1.3 && x.f >= 0 && x.f < .3 && /^\d+,\d+,\d+$/.test(x.c), l); }
+}
+{ // presents, tricks, trophies, the diary, the weather
+  const s = grown(); s.level = 5; s.coins = 0; let got = 0;
+  for (let i = 0; i < 60; i++) { const day = 'd' + i, p = C.openPresent(s, day); assert(p && !C.openPresent(s, day), 'one a day'); if (p.record) { got++; assert(D.RECORDS[p.record] && s.records[p.record]); } assert(Number.isFinite(s.coins)); }
+  assert(got >= 14 && s.stats.presents === 60); assert.strictEqual(s.stats.records, got);
+  assert(!C.trick(s, 'kuki', 'spin', [])); s.bond.kuki = 3; assert(C.trick(s, 'kuki', 'spin', [])); assert.strictEqual(s.bond.kuki, 4); assert(C.trick(s, 'kuki', 'spin', [])); assert.strictEqual(s.bond.kuki, 4, 'no quick farming'); assert(!C.trick(s, 'kuki', 'jump', []) && !C.trick(s, 'ned', 'spin', []) && !C.trick(s, 'kuki', 'hack', []));
+  s.stats.served = 100; const c = s.coins, l = C.trophies(s); assert(l.includes('busy') && !l.includes('famous')); assert.strictEqual(s.coins - c, l.reduce((n, k) => n + D.TROPHIES[k][4], 0)); assert.deepStrictEqual(C.trophies(s), [], 'paid once');
+  for (const k in D.TROPHIES) assert(D.TROPHIES[k].length === 5 && D.TROPHIES[k][3] > 0, k); for (const p of D.PRESENTS) assert(p.coins > 0 || D.CROPS[p.veg] && p.n > 0 || D.RECORD_PRICE[p.record]);
+  assert(C.newDay(s, '2027-1-1') && !C.newDay(s, '2027-1-1')); s.stats.served += 7; assert(C.page(s).includes('7 guests')); C.newDay(s, '2027-1-2'); assert.strictEqual(s.diary.pages.length, 1); assert(C.page(s).startsWith('A quiet day')); for (let i = 0; i < 90; i++) C.newDay(s, 'x' + i); assert.strictEqual(s.diary.pages.length, 60);
+  const q = C.load(JSON.parse(JSON.stringify(s)), T0); for (const k of ['present', 'trophies', 'diary']) assert.deepStrictEqual(q[k], s[k], k);
+  const bad = C.load({ present: 5, trophies: { x: 1 }, diary: { day: {}, from: 3, pages: [1, ['a', 'nobody', 'x'], ['<b>', 'kuki', '<img src=x>']] } }, T0); assert.deepStrictEqual(bad.diary.pages, [['b', 'kuki', 'img src=x']]); assert.deepStrictEqual(bad.trophies, {});
+  const n = { clear: 0, overcast: 0, rain: 0 }; for (let i = 0; i < 5000; i++) n[C.weather(T0 + i * D.WEATHER.minutes * 60000)]++; for (const w in n) assert(Math.abs(n[w] / 5000 - D.WEATHER[w]) < .04, w);
 }
 { // the pigs join one after another
   assert.deepStrictEqual(Object.keys(D.STAFF), ['kuki', 'ned', 'james', 'glen', 'racuch']);
-  const s = C.newState(T0); s.level = 20; s.coins = 1e6; assert.deepStrictEqual(C.team(s), ['kuki']); assert(s.walk.kuki);
+  const s = grown(); s.level = 20; s.coins = 1e6; assert.deepStrictEqual(C.team(s), ['kuki']); assert(s.walk.kuki);
   for (const p of ['ned', 'james', 'glen', 'racuch']) assert(!C.hire(s, p), p + ' waits');
   assert(!C.setWalk(s, 'ned', true), 'only pigs of the team walk');
   assert(C.hire(s, 'kuki')); assert(!C.hire(s, 'james')); assert(C.hire(s, 'ned')); assert(!C.hire(s, 'glen')); assert(C.hire(s, 'james')); assert(C.hire(s, 'glen')); assert(C.hire(s, 'racuch'));
@@ -65,11 +98,12 @@ for (let k = 0; k < 90 * 60 * 2; k++) {
   if (k % 240 === 0) { stuck = s.stats.served === lastCoins && k > 0 ? stuck + 1 : 0; lastCoins = s.stats.served; assert(stuck < 2, 'player is stuck'); }
   if (k % 240 === 0) { // the rooms, the pictures and the decorations, once every 2 minutes
     if (k % 1200 === 0) { const id = ['chef', 's_carrot', 'soup'][(k / 1200) % 3]; s.art[id] = { b: '', n: 0, done: true }; C.finishPicture(s, id, 'small'); }
-    for (const id of C.team(s)) if (s.wish[id] && s.wish[id].k === 'snack') C.feedPig(s, id, s.wish[id].v, []); else C.petPig(s, id, []);
+    for (const id of C.team(s)) if (s.wish[id] && s.wish[id].k === 'snack') C.feedPig(s, id, s.wish[id].v, []); else if (s.wish[id] && ['use', 'play'].includes(s.wish[id].k)) C.grant(s, id, s.wish[id].k, s.wish[id].v, []); else if (s.wish[id] && s.wish[id].k === 'have' && (s.box[s.wish[id].v] || C.buyFurniture(s, s.wish[id].v))) C.place(s, id, s.wish[id].v, C.rnd() * 240, C.rnd() * 100, []); else C.petPig(s, id, []);
     const nice = Object.keys(D.FURNITURE).filter(f => C.canBuy(s, f) && D.FURNITURE[f].price < s.coins / 4 && !s.rooms.kuki.items.some(i => i.id === f)); if (nice.length) { C.buyFurniture(s, nice[0]); C.place(s, 'kuki', nice[0], 120, 60); if (s.coins > 3000) C.growRoom(s, 'kuki'); }
     if (s.goal > 11) Object.keys(D.DECOR).some(g => Object.keys(D.DECOR[g].items).some(i => !s.owned[i] && D.DECOR[g].items[i][1] && D.DECOR[g].items[i][1] < s.coins / 4 && C.decorate(s, g, i)));
   }
   if (k % 3) continue;
+  if (k % 600 === 0 && C.goal(s) && C.goal(s).stat === 'upgrades') Object.keys(s.stations).some(x => C.upgradeStation(s, x)); // does what the goal asks for
   if (C.goalDone(s)) { C.claimGoal(s); continue; }
   const w = s.tables.findIndex(t => t.phase === 'wait' && s.stock[t.dish] > 0); if (w >= 0) { C.serve(s, w, []); continue; }
   const at = Object.keys(s.stations).find(a => C.collect(s, a, now, []).length); if (at) continue;

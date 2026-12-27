@@ -3,8 +3,8 @@
   'use strict';
   const D = window.DATA, C = window.CORE, A = window.ATLAS.s;
   const cv = document.getElementById('scene'), g = cv.getContext('2d');
-  const lm = document.createElement('canvas'), lg = lm.getContext('2d');
   const S = { W: 195, H: 420, k: 2, place: 'bistro', top: 50, bottom: 34, fx: [], act: {}, frame: null, still: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  const LT = window.LIGHT(S, g), lamp = LT.lamp, shadow = LT.shadow;
   const img = {}, need = { atlas: 'assets/atlas.png' };
   for (const n of ['day', 'evening', 'night', 'morning']) need['garden_' + n] = `assets/garden_${n}.png`;
   for (const p of ['kuki', 'ned', 'glen', 'james', 'racuch', 'cuy'].concat(Object.keys(D.GUESTS))) need[p] = `assets/pigs/${p}.png`;
@@ -16,12 +16,11 @@
   let T = 0;
   const spr = (n, x, y, f, frames) => { const a = A[n]; if (!a) return; const w = frames ? a[2] / frames : a[2]; g.drawImage(img.atlas, a[0] + (f || 0) * w, a[1], w, a[3], Math.round(x), Math.round(y), w, a[3]); };
   const mid = (n, cx, base, f, frames) => { const a = A[n], w = frames ? a[2] / frames : a[2]; spr(n, cx - w / 2, base - a[3], f, frames); };
-  const shadow = (cx, y, r) => { g.fillStyle = 'rgba(36,24,36,.22)'; g.beginPath(); g.ellipse(Math.round(cx), Math.round(y), r, Math.max(2, r / 5), 0, 0, 7); g.fill(); };
   const tile = (n, x, y, w, h) => { const a = A[n], q = a[2]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); for (let j = y; j < y + h; j += q) for (let i = x; i < x + w; i += q) g.drawImage(img.atlas, a[0], a[1], q, q, i, j, q, q); g.restore(); };
   function pig(id, cx, foot, anim, left, off, hat) {
     const [row, n, fps] = ANIM[anim], f = Math.floor((T + (off || 0)) * (S.still ? 2 : fps)) % n;
     g.save(); g.translate(Math.round(cx), Math.round(foot)); if (left) g.scale(-1, 1);
-    g.drawImage(img[id], f * 64, row * 64, 64, 64, -32, -59, 64, 64);
+    g.drawImage(img[id], f * 64, row * 64, 64, 64, -32, -59, 64, 64); LT.edge(img[id], f * 64, row * 64, -32, -59, left, cx, foot - 14);
     if (hat && HATS[id]) {
       const [h, dy] = HATS[id], a = A[h], b = anim === 'pop' || anim === 'sleep' || anim === 'front' ? null : headY(id, row, f);
       if (b) { if (h === 'hat_bow') g.drawImage(img.atlas, a[0], a[1], a[2], a[3], b[0] - 32 - 22, b[1] - 59 + 14, a[2], a[3]); else g.drawImage(img.atlas, a[0], a[1], a[2], a[3], Math.round(b[0] - 32 - a[2] / 2), b[1] - 59 - a[3] + 4 + dy, a[2], a[3]); }
@@ -51,28 +50,48 @@
   const day = now => Math.max(0, now - S.dayStart) / 1000 / D.DAY_SECONDS % 1;
   const KEYS = [[0, 'day'], [.42, 'day'], [.5, 'evening'], [.6, 'evening'], [.68, 'night'], [.86, 'night'], [.92, 'morning'], [.96, 'morning'], [1, 'day']];
   S.sky = now => { const d = day(now); for (let i = 1; i < KEYS.length; i++) if (d <= KEYS[i][0]) { const a = KEYS[i - 1], b = KEYS[i]; return { a: a[1], b: b[1], t: (d - a[0]) / (b[0] - a[0]) }; } };
-  const AMB = { inside: { day: [255, 250, 240], evening: [240, 200, 176], night: [146, 128, 172], morning: [255, 236, 214] }, garden: { day: [255, 255, 255], evening: [244, 196, 170], night: [176, 180, 214], morning: [255, 238, 214] } };
-  let lamps = [];
-  const lamp = (x, y, r, c) => lamps.push([x, y, r, c || '255,196,110']);
-  function light(sky, where) {
-    const q = AMB[where], m = q[sky.a].map((v, i) => Math.round(v + (q[sky.b][i] - v) * sky.t));
-    const dark = 1 - (m[0] + m[1] + m[2]) / 765;
-    lg.globalCompositeOperation = 'source-over'; lg.fillStyle = `rgb(${m})`; lg.fillRect(0, 0, S.W, S.H); lg.globalCompositeOperation = 'lighter';
-    for (const [x, y, r, c] of lamps) { const fl = S.still ? 1 : 1 + Math.sin(T * 5 + x) * .03, a = Math.min(.8, dark * 1.9), z = lg.createRadialGradient(x, y, 1, x, y, r * fl); z.addColorStop(0, `rgba(${c},${a})`); z.addColorStop(.5, `rgba(${c},${a * .42})`); z.addColorStop(1, `rgba(${c},0)`); lg.fillStyle = z; lg.fillRect(x - r * 1.1, y - r * 1.1, r * 2.2, r * 2.2); }
-    g.globalCompositeOperation = 'multiply'; g.drawImage(lm, 0, 0); g.globalCompositeOperation = 'source-over';
-    return dark;
+  const AMB = { inside: { day: [255, 250, 240], evening: [226, 186, 168], night: [124, 110, 158], morning: [255, 236, 214] }, garden: { day: [255, 255, 255], evening: [244, 196, 170], night: [158, 164, 206], morning: [255, 238, 214] } };
+  function light(sky, where) { const q = AMB[where]; const grey = where === 'garden' ? [.24, .17, .1] : [.12, .09, .05]; LT.apply(q[sky.a].map((v, i) => Math.round((v + (q[sky.b][i] - v) * sky.t) * (1 - grey[i] * (WX.w * .7 + WX.wet * .3))))); }
+  // ---- weather: w goes slowly from 0 to 1 while it gets cloudy, wet while it rains ----
+  const WX = S.weather = { w: 0, wet: 0, type: 'clear' };
+  function weather(now, dt) {
+    const t = S.weatherIs || C.weather(now), go = (v, to) => v + Math.max(-dt / 4, Math.min(dt / 4, to - v)); if (!WX.on) { WX.on = 1; WX.w = t === 'clear' ? 0 : 1; WX.wet = t === 'rain' ? 1 : 0; }
+    WX.type = t; WX.w = go(WX.w, t === 'clear' ? 0 : 1); WX.wet = go(WX.wet, t === 'rain' ? 1 : 0);
   }
-  function glow(dark) { if (dark < .06) return; g.globalCompositeOperation = 'lighter'; for (const [x, y, r, c] of lamps) { const z = g.createRadialGradient(x, y, 0, x, y, r * .5); z.addColorStop(0, `rgba(${c},${dark * .5})`); z.addColorStop(1, `rgba(${c},0)`); g.fillStyle = z; g.fillRect(x - r, y - r, r * 2, r * 2); } g.globalCompositeOperation = 'source-over'; }
+  const drop = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+  function rain() {
+    const n = Math.round(46 * WX.wet); g.fillStyle = 'rgba(200,220,228,.62)';
+    for (let i = 0; i < n; i++) { const v = T * (.8 + drop(i, 1) * .3) + drop(i, 2), k = Math.floor(v), f = v - k, x = drop(i, k) * (S.W + 60), y0 = S.H * (.3 + drop(i, k + 9) * .7), y = -10 + f / .82 * (y0 + 10), px = Math.round(x - y * .16); if (f < .82) { g.fillRect(px + 1, Math.round(y) - 7, 1, 4); g.fillRect(px, Math.round(y) - 3, 1, 4); } else { const r = 1 + Math.floor((f - .82) * 16), q = Math.round(x - y0 * .16); g.fillRect(q - r, Math.round(y0), 1, 1); g.fillRect(q + r, Math.round(y0), 1, 1); g.fillRect(q, Math.round(y0) - (r < 2 ? 1 : 0), 1, 1); } }
+  }
+  // a window with the sky of the hour, and drops running down the glass when it rains
+  const pane = (sky, x, y) => { spr(windowSpr(sky), x, y); glass(x, y); };
+  const glass = (x, y) => {
+    if (WX.w <= 0) return; const ix = Math.round(x) + 4, iy = Math.round(y) + 5, w = 24, h = 19;
+    g.fillStyle = `rgba(84,104,120,${(.34 * WX.w).toFixed(2)})`; g.fillRect(ix, iy, w, h); if (WX.wet <= 0) return; g.fillStyle = 'rgba(214,230,236,.75)';
+    for (let i = 0; i < Math.round(6 * WX.wet); i++) { const v = T * (.5 + drop(i, 3) * .5) + drop(i, 4), k = Math.floor(v); g.fillRect(Math.round(ix + drop(i, k) * (w - 1)), Math.round(iy + (v - k) * (h - 3)), 1, 3); }
+  };
   const windowSpr = sky => 'window_sun_' + (sky.t > .5 ? sky.b : sky.a);
 
   // ---- particles ----
-  S.burst = (x, y, kind, n) => { for (let i = 0; i < (n || 8); i++) S.fx.push({ x, y, vx: (Math.random() - .5) * 50, vy: -20 - Math.random() * 45, life: .7 + Math.random() * .5, t: 0, kind }); };
-  const COL = { spark: ['#f6e2a0', '#fbf0d9', '#e9c871'], dirt: ['#6f4328', '#97a569', '#9b6238'], heart: ['#d9594a', '#f2b5a0'], coin: ['#ffd166', '#f6e2a0'], dust: ['#efdcb8', '#d9c096'], drop: ['#cfe3e4', '#8fb0b5', '#fbf0d9'] };
+  S.burst = (x, y, kind, n) => { for (let i = 0; i < (n || 8); i++) S.fx.push({ x, y, vx: (Math.random() - .5) * 50, vy: -20 - Math.random() * 45, life: (kind === 'note' ? 1.8 : .7) + Math.random() * .5, t: 0, kind }); };
+  const COL = { spark: ['#f6e2a0', '#fbf0d9', '#e9c871'], dirt: ['#6f4328', '#97a569', '#9b6238'], heart: ['#d9594a', '#f2b5a0'], coin: ['#ffd166', '#f6e2a0'], dust: ['#efdcb8', '#d9c096'], note: ['#fbf0d9', '#ffd166'], drop: ['#cfe3e4', '#8fb0b5', '#fbf0d9'] };
   function particles(dt) {
     S.fx = S.fx.filter(p => (p.t += dt) < p.life);
-    for (const p of S.fx) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 90 * dt; const c = COL[p.kind]; g.fillStyle = c[Math.floor(p.x * 7) % c.length] || c[0]; const x = Math.round(p.x), y = Math.round(p.y); if (p.kind === 'heart') { g.fillRect(x - 2, y - 1, 2, 2); g.fillRect(x + 1, y - 1, 2, 2); g.fillRect(x - 2, y, 5, 2); g.fillRect(x - 1, y + 2, 3, 1); g.fillRect(x, y + 3, 1, 1); } else g.fillRect(x, y, 2, 2); }
+    for (const p of S.fx) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.kind === 'note') { p.vy = -16; p.vx = Math.sin(p.t * 5 + p.life * 9) * 12; } else p.vy += 90 * dt; const c = COL[p.kind]; g.fillStyle = c[Math.floor(p.x * 7) % c.length] || c[0]; const x = Math.round(p.x), y = Math.round(p.y); if (p.kind === 'heart') { g.fillRect(x - 2, y - 1, 2, 2); g.fillRect(x + 1, y - 1, 2, 2); g.fillRect(x - 2, y, 5, 2); g.fillRect(x - 1, y + 2, 3, 1); g.fillRect(x, y + 3, 1, 1); } else if (p.kind === 'note') { g.fillRect(x + 2, y - 5, 1, 6); g.fillRect(x + 3, y - 5, 2, 1); g.fillRect(x + 4, y - 4, 1, 2); g.fillRect(x, y, 3, 2); } else g.fillRect(x, y, 2, 2); }
   }
   function steam(x, y, n) { if (S.still) return; for (let i = 0; i < n; i++) { const t = (T * .45 + i / n) % 1; g.fillStyle = `rgba(251,240,217,${.55 * (1 - t)})`; const r = 2 + t * 4; g.fillRect(Math.round(x + Math.sin(t * 7 + i * 2) * 4 - r / 2), Math.round(y - t * 26), Math.round(r), Math.round(r)); } }
+
+  // flagstones with a soft grassy edge
+  function paved(x, y, w, h) {
+    x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h); if (w <= 0 || h <= 0) return;
+    g.fillStyle = 'rgba(47,66,52,.35)'; g.fillRect(x - 1, y - 1, w + 2, h + 3); tile('path_flat', x, y, w, h);
+    g.fillStyle = '#6f7f45'; for (let i = 0; i < w; i += 3) { const q = (i * 7 + x) % 5; if (q < 3) { g.fillRect(x + i, y, 2, q); g.fillRect(x + i, y + h - q, 2, q); } }
+    for (let i = 0; i < h; i += 3) { const q = (i * 5 + y) % 4; if (q < 3) { g.fillRect(x, y + i, q, 2); g.fillRect(x + w - q, y + i, q, 2); } }
+  }
+
+  // a lamp that can be on or off; the lit sprite may have frames
+  const lampSpr = (n, x, base, on, off) => { const o = n.replace(/_on$/, ''), k = on ? n : A[o] ? o : n, f = on && A[o] ? A[n][2] / A[o][2] : 1; mid(k, x, base, f > 1 ? Math.floor(T * 7 + off) % f : 0, f); };
+  const lampTop = n => ({ torch_on: 24 })[n] || 9;
 
   // ---- places ----
   const P = {};
@@ -82,35 +101,54 @@
       const hz = Math.round(S.H * .3) - 14, oy = hz - 52, ox = Math.round((S.W - 256) / 2), bgs = [[img['garden_' + sky.a], 1], [img['garden_' + sky.b], sky.t]];
       for (const [im, a] of bgs) { if (!a) continue; g.globalAlpha = a; g.drawImage(im, 0, 1, 256, 1, ox, 0, 256, oy + 2); g.drawImage(im, ox, oy); for (let y = oy + 144, k = 0; y < S.H; y += 74, k++) { g.save(); if (k % 2 === 0) { g.translate(0, y + 74); g.scale(1, -1); g.drawImage(im, 0, 70, 256, 74, ox, 0, 256, 74); } else g.drawImage(im, 0, 70, 256, 74, ox, y, 256, 74); g.restore(); } }
       g.globalAlpha = 1;
-      const night = (sky.a === 'night' ? 1 - sky.t : 0) + (sky.b === 'night' ? sky.t : 0);
-      mid('barn_hay', S.W / 2 + 62, hz + 26); mid('tree_small', S.W / 2 - 78, hz + 24); mid('scarecrow', S.W / 2 - 46, hz + 34); mid('flowerbed_tulip', S.W / 2 - 14, hz + 14); mid('wheelbarrow', S.W / 2 + 18, hz + 34);
-      const L = this.layout(), nx = C.nextPlot(s);
+      if (ox > 0) for (const right of [false, true]) { g.save(); g.translate(right ? S.W : 2 * ox, 0); if (right) g.translate(S.W - 2 * ox, 0); g.scale(-1, 1); if (right) g.drawImage(cv, S.W - 2 * ox, 0, ox, S.H, S.W - 2 * ox, 0, ox, S.H); else g.drawImage(cv, ox, 0, ox, S.H, ox, 0, ox, S.H); g.restore(); } // wider than the picture: mirror its edges
+      const night = (sky.a === 'night' ? 1 - sky.t : 0) + (sky.b === 'night' ? sky.t : 0), mx = S.W / 2;
+      const L = this.layout(), nx = C.nextPlot(s), yard = L[0].y - 9, end = L[11].y + 38;
+      // the path: from the gate straight down to a paved yard, seen from above just like the beds that stand on it
+      paved(mx - 13, hz + 13, 26, yard - hz - 13); paved(mx - 13, end, 26, S.H - end); paved(mx - 94, yard, 188, end - yard);
+      mid('barn_hay', mx + 62, hz + 26); mid('tree_small', mx - 78, hz + 24); mid('scarecrow', mx - 40, hz + 30);
+      if (S.H - S.bottom - end > 14) { mid('wheelbarrow', mx + 62, end + 26); }
       L.forEach((r, i) => {
         const p = s.plots[i];
         if (!p.open) { if (i !== nx) return; g.globalAlpha = .45; spr('bed', r.x, r.y); g.globalAlpha = 1; spr('i_x_plus', r.cx - 8, r.y + 7); return; }
         shadow(r.cx, r.y + 29, 28); spr('bed', r.x, r.y);
-        lamp(r.cx, r.y + 14, 34);
         if (!p.crop) return;
         const gr = C.growth(p, now), st = gr >= 1 ? 3 : Math.min(2, Math.floor(gr * 3)), n = `crop_${p.crop}_${st}`, a = A[n];
         for (let k = 0; k < 3; k++) { const b = gr >= 1 && !S.still ? Math.round(Math.max(0, Math.sin(T * 4 - k * .7 + i)) * 1.6) : 0; spr(n, r.x + 5 + k * 15, r.y + 21 - a[3] - b + (k % 2 ? 3 : 0)); }
         if (gr < 1) bar(r.cx - 17, r.y + 24, 34, gr, '#97a569'); else if (!S.still && Math.floor(T * 3 + i) % 4 === 0) spr('i_sparkle', r.x + 38, r.y - 8);
       });
-      const last = L[11];
-      mid('lantern_garden_on', S.W / 2 - 30, last.y + 46, Math.floor(T * 6) % 4, 4); mid('lantern_garden_on', S.W / 2 + 31, L[2].y + 2, Math.floor(T * 6 + 2) % 4, 4);
-      lamp(S.W / 2 - 30, last.y + 38, 55); lamp(S.W / 2 + 31, L[2].y - 6, 55); lamp(S.W / 2 + 62, hz + 10, 30);
+      const lit = night > .02 || sky.a === 'evening' || sky.b === 'evening' || sky.a === 'morning' && sky.t < .5, post = s.decor.path, on = lit && !s.dark.path, seats = this.posts(L);
+      for (const [px, py] of seats) { shadow(px, py, 6); lampSpr(post, px, py, on, px); if (on) lamp(px, py - lampTop(post), post.replace('_on', '')); }
+      const yd = s.decor.yard, [yx, yy] = this.yard(L), fire = lit && !s.dark.yard; if (yd === 'campfire_base') { shadow(yx, yy, 17); mid(yd, yx, yy + 2); if (fire) { mid('campfire_flame', yx, yy - 6, Math.floor(T * 9) % (A.campfire_flame[2] / 32), A.campfire_flame[2] / 32); lamp(yx, yy - 14, 'campfire'); } } else if (yd === 'brazier_on') { shadow(yx, yy, 8); lampSpr(yd, yx, yy, fire, 3); if (fire) lamp(yx, yy - 11, 'brazier'); } else mid(yd, yx, yy);
+      if (lit) lamp(mx + 62, hz + 12, 'barn');
+      lamp(mx, (L[0].y + end) / 2, 'moon');
       if (s.staff.kuki) { const a = S.act.kuki, r = a && T - a.t < 2.6 ? L[a.plot] : null; const tx = r ? r.cx - 6 : S.W / 2 + Math.sin(T * .22) * 52, ty = r ? r.y + 36 : L[0].y - 2; go('kuki', tx, ty, 'eat'); }
       return () => { // above the darkness
+        if (on && !S.still) for (const [px, py] of seats) for (let k = 0; k < 2; k++) { const t = T * (2.1 + k * .7) + px + k * 3; g.fillStyle = k ? '#efdcb8' : '#fbf0d9'; g.fillRect(Math.round(px + Math.sin(t) * (7 + k * 4)), Math.round(py - lampTop(post) + Math.cos(t * 1.6) * 6), 1 + (Math.floor(T * 12 + k) % 2), 1); } // moths
         if (night > .2) for (let i = 0; i < 16; i++) { const x = (i * 53 + Math.sin(T * .5 + i) * 14) % S.W, y = hz + 20 + (i * 71) % (S.H - hz - 60) + Math.cos(T * .7 + i * 2) * 9, a = (Math.sin(T * 2 + i * 1.7) + 1) / 2 * night; g.fillStyle = `rgba(246,226,120,${a})`; g.fillRect(Math.round(x), Math.round(y), 2, 2); g.fillStyle = `rgba(246,226,120,${a * .25})`; g.fillRect(Math.round(x) - 2, Math.round(y) - 2, 6, 6); }
         else if (!S.still) for (let i = 0; i < 3; i++) { const x = (T * 9 + i * 90) % (S.W + 30) - 15, y = hz + 40 + i * 70 + Math.sin(T * 1.5 + i) * 16, o = Math.floor(T * 8 + i) % 2; g.fillStyle = ['#fbf0d9', '#f2b5a0', '#e9c871'][i]; g.fillRect(Math.round(x), Math.round(y), o ? 2 : 1, 3); g.fillRect(Math.round(x) + 3, Math.round(y), o ? 2 : 1, 3); g.fillStyle = '#3a1d17'; g.fillRect(Math.round(x) + 2, Math.round(y), 1, 3); }
       };
     },
-    hit(x, y) { const L = this.layout(), i = L.findIndex(r => x >= r.x - 2 && x <= r.x + r.w + 2 && y >= r.y - 8 && y <= r.y + this.rows - 9); return i < 0 ? null : { type: 'plot', i, x: L[i].cx, y: L[i].y + 8 }; }
+    posts(L) { const m = S.W / 2, y = L[0].y - 11, e = L[11].y + 44; return [[m - 19, y], [m + 19, y], [m - 20, e], [m + 20, e]]; },
+    yard(L) { return [S.W / 2 - 62, L[11].y + 62]; },
+    hit(x, y) { const L = this.layout(), i = L.findIndex(r => x >= r.x - 2 && x <= r.x + r.w + 2 && y >= r.y - 8 && y <= r.y + this.rows - 9); if (i >= 0) return { type: 'plot', i, x: L[i].cx, y: L[i].y + 8 }; const p = this.posts(L).find(q => Math.abs(x - q[0]) < 11 && y < q[1] + 6 && y > q[1] - 26), q = this.yard(L); return p ? { type: 'lamp', slot: 'path', x: p[0], y: p[1] - 14 } : Math.abs(x - q[0]) < 20 && Math.abs(y - q[1] + 10) < 20 && /^(campfire|brazier)/.test(S.s.decor.yard) ? { type: 'lamp', slot: 'yard', x: q[0], y: q[1] - 14 } : null; }
   };
+  // Pigs move to the music: [x, y, turned round, animation]
+  S.dance = id => {
+    const m = S.still ? null : window.MUSIC.beat(); if (!m) return null; const b = m.b + id.length * .13, n = Math.floor(b);
+    if (m.dance === 'sway') return [Math.round(Math.sin(Math.PI * b / 2) * 2), 0, false, 'idle'];
+    if (m.dance === 'bob') return [0, -Math.round(Math.abs(Math.sin(Math.PI * b / 2)) * 3), n % 16 > 7, 'idle'];
+    if (m.dance === 'slow') return [Math.round(Math.sin(Math.PI * b / 4) * 2), 0, false, 'idle'];
+    return [0, -Math.round(Math.abs(Math.sin(Math.PI * b)) * 3), n % 4 > 1, n % 32 > 27 ? 'pop' : 'happy'];
+  };
+  let beatAt = -1;
+  S.notes = (x, y) => { const m = S.still ? null : window.MUSIC.beat(); if (!m) return; const n = Math.floor(m.b / 2); if (n !== beatAt) { beatAt = n; S.burst(x, y, 'note', 1); } };
   // walking of helpers: eases towards a target, plays `busy` when there
   const pos = {};
   function go(id, x, y, busy, sp) {
     const p = pos[id] || (pos[id] = { x, y, left: false }), dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy), v = (sp || 46) * S.dt;
     if (d > 1.5) { p.x += dx / d * Math.min(v, d); p.y += dy / d * Math.min(v, d); if (Math.abs(dx) > 1) p.left = dx < 0; }
+    const j = S.place === 'bistro' && d <= 1.5 ? S.dance(id) : null; if (j) return pig(id, p.x + j[0], p.y + j[1], j[3], p.left !== j[2], 0, true);
     pig(id, p.x, p.y, d > 1.5 ? 'walk' : busy || 'idle', p.left, 0, true);
   }
 
@@ -121,13 +159,13 @@
       tile('wallpaper_peach', 0, 0, S.W, w); tile('wallpaper_sky', 0, w - 32, S.W, 32); g.fillStyle = '#9b6238'; g.fillRect(0, w - 34, S.W, 3); g.fillStyle = '#47281c'; g.fillRect(0, w - 31, S.W, 1);
       tile('floor_tiles_checker', 0, w, S.W, S.H - w); g.fillStyle = 'rgba(58,29,23,.3)'; g.fillRect(0, w, S.W, 4); g.fillStyle = '#6f4328'; g.fillRect(0, w - 3, S.W, 4); g.fillStyle = '#3a1d17'; g.fillRect(0, w + 1, S.W, 1);
       for (let y = 0; y < L.st.oven.base - 56; y += 60) spr('chimney', L.st.oven.cx - 10, L.st.oven.base - 116 - y);
-      spr(windowSpr(sky), c - 16, w - 72); spr('shelf_jars', c + 26, w - 74); spr('pans', c + 26, w - 44); spr('menu_board', c - 22, w - 36 + 0);
+      pane(sky, c - 16, w - 72); spr('shelf_jars', c + 26, w - 74); spr('pans', c + 26, w - 44); spr('menu_board', c - 22, w - 36 + 0);
       mid('rug_stripes', c + 8, L.st.pot.base - L.q / 2 + 6); mid('veg_basket', c + 72, L.st.board.base + 6); mid('sack', c + 74, L.st.oven.base + 2); mid('hay_basket', c - 82, L.st.pot.base + 2);
       for (const at of ['oven', 'pot', 'board']) {
         const q = L.st[at], st = s.stations[at], open = C.stationOpen(s, at), busy = st.jobs.some(j => C.jobProgress(j, now) < 1);
         shadow(q.cx, q.base, 30); if (!open) g.globalAlpha = .55; mid('station_' + at + (at !== 'board' && (busy || at === 'oven' && open) ? '_on' : ''), q.cx, q.base + 1); g.globalAlpha = 1;
         if (!open) { spr('i_padlock', q.cx - 8, q.base - 34); continue; }
-        if (at === 'oven') lamp(q.cx, q.base - 22, 60, '255,150,70'); if (at === 'pot' && busy) { steam(q.cx - 4, q.base - 46, 5); lamp(q.cx, q.base - 8, 34, '255,150,70'); }
+        if (at === 'oven') lamp(q.cx, q.base - 22, 'oven'); if (at === 'pot' && busy) { steam(q.cx - 4, q.base - 46, 5); lamp(q.cx, q.base - 8, 'stove'); }
         const n = C.slots(s, at);
         for (let i = 0; i < n; i++) {
           const x = q.bx + (i - (n - 1) / 2) * 30, y = q.base - 14, j = st.jobs[i], p = j ? C.jobProgress(j, now) : 0, up = p >= 1 && !S.still ? Math.round(Math.abs(Math.sin(T * 4 + i)) * 3) : 0;
@@ -135,7 +173,7 @@
           bubble(x, y - up, 28, 28, p >= 1 ? '#f6e2a0' : '#fbf0d9'); spr('dish_' + j.dish, x - 11, y - 26 - up); if (p < 1) bar(x - 11, y - 6, 22, p, '#e98c42'); else spr('i_check', x + 2, y - 14 - up);
         }
       }
-      lamp(c, w - 56, 40, '255,214,150'); lamp(c + 8, L.st.pot.base - 10, 90, '255,206,140'); lamp(c, L.st.board.base - 10, 90, '255,206,140');
+      lamp(c + 8, L.st.pot.base - 24, 'ceiling'); lamp(c, L.st.board.base - 10, 'ceiling');
       const act = S.act.cook, on = act && T - act.t < 4 ? act.at : ['board', 'pot', 'oven'].find(k => s.stations[k].jobs.some(j => C.jobProgress(j, now) < 1)) || 'board', q = L.st[on];
       go('cuy', q.cx + (q.bx > q.cx ? 42 : -42), q.base + 13, act && T - act.t < 1.2 ? 'happy' : 'idle', 80);
       if (s.staff.ned) { const o = S.act.ned && T - S.act.ned.t < 4 ? S.act.ned.at : 'pot', z = L.st[o]; go('ned', z.cx + (z.bx > z.cx ? 66 : -66), z.base + 26, 'idle', 60); }
@@ -144,21 +182,24 @@
   };
 
   P.bistro = {
+    radio: s => s.music.player !== 'player_jukebox' || s.decor.hearth !== 'player_jukebox_on', // the chosen player stands on the counter
+    LIT: { hearth: /^(fireplace|player_jukebox)_on$/, corner: /^lamp_/, lights: /^(fairy_lights_on|pendant)$/, candle: /./ },
     layout() { const wall = Math.round(S.H * .33), bottom = S.H - S.bottom - 42, q = Math.floor((bottom - wall - 6) / 3), c = S.W / 2; return { wall, bottom, q, t: Array.from({ length: 6 }, (_, i) => { const r = i >> 1, l = i % 2 === 0; return { l, cx: l ? c - 78 : c + 78, px: l ? c - 42 : c + 42, y: wall + (r + 1) * q - 2, x0: l ? 0 : c, x1: l ? c : S.W }; }) }; },
     draw(s, now, sky) {
       const L = this.layout(), w = L.wall, c = S.W / 2, dc = s.decor;
       tile(dc.wallpaper, 0, 0, S.W, w); g.fillStyle = '#9b6238'; g.fillRect(0, w - 20, S.W, 2); tile('trim_baseboard', 0, w - 8, S.W, 8); tile(dc.floor, 0, w, S.W, S.H - w); g.fillStyle = 'rgba(58,29,23,.28)'; g.fillRect(0, w, S.W, 4);
       // a soft shade on the floor keeps the pigs readable
       g.fillStyle = 'rgba(71,40,28,.14)'; g.fillRect(0, w, S.W, S.H - w);
-      const dx = c - 74; spr('door', dx - 20, w - 57); spr(windowSpr(sky), c - 50, w - 58); spr(windowSpr(sky), c + 42, w - 58);
+      const dx = c - 74; spr('door', dx - 20, w - 57); pane(sky, c - 50, w - 58); pane(sky, c + 42, w - 58);
       spr('frame', c - 11, w - 86); if (S.frame) g.drawImage(S.frame, c - 7, w - 82, 26, 20); else mid('i_brush', c + 6, w - 63);
       spr(dc.wall, c + 78, w - 52);
-      const hearth = { fireplace_on: 4, player_jukebox_on: 4 }[dc.hearth]; mid(dc.hearth, c + 7, w + 4, hearth ? Math.floor(T * 7) % 4 : 0, hearth); if (dc.hearth === 'fireplace_on') lamp(c + 7, w - 12, 75, '255,150,70'); if (dc.hearth === 'player_jukebox_on') lamp(c + 7, w - 14, 40, '255,170,150');
-      const cf = { lamp_floor_on: 1, lamp_mushroom_on: 1, lamp_star_on: 1 }[dc.corner]; mid(dc.corner, c + 84, w + 6); if (cf) lamp(c + 84, w - 16, 55);
-      if (dc.lights === 'fairy_lights_on') for (let x = c - 120; x < S.W; x += 48) { spr('fairy_lights_on', x, w - 96, Math.floor(T * 2) % 4, 4); lamp(x + 24, w - 88, 34); }
+      const hearth = this.LIT.hearth.test(dc.hearth), burn = hearth && (dc.hearth === 'player_jukebox_on' ? window.MUSIC.playing : !s.dark.hearth); lampSpr(dc.hearth, c + 7, w + 4, burn, 0); if (burn && dc.hearth === 'player_jukebox_on') S.notes(c + 7, w - 34); if (burn) lamp(c + 7, w - 13, dc.hearth.replace('_on', ''));
+      const cf = this.LIT.corner.test(dc.corner), tall = { lamp_arc_on: [-9, 34], lamp_mushroom_on: [0, 14] }[dc.corner] || [0, 24]; lampSpr(dc.corner, c + 84 - (dc.corner === 'lamp_arc_on' ? 6 : 0), w + 6, cf && !s.dark.corner, 0); if (cf && !s.dark.corner) lamp(c + 84 + tall[0], w + 6 - tall[1], dc.corner.replace('_on', ''));
+      const up = !s.dark.lights;
+      if (dc.lights === 'fairy_lights_on') for (let x = c - 120; x < S.W; x += 48) { if (up) spr('fairy_lights_on', x, w - 96, Math.floor(T * 2) % 4, 4); else spr('fairy_lights', x, w - 96); if (up) for (const q of [8, 24, 40]) lamp(x + q, w - 88, 'fairy_lights'); }
       if (dc.lights === 'bunting') for (let x = c - 120; x < S.W; x += 40) spr('bunting', x, w - 98);
-      if (dc.lights === 'pendant') for (const x of [c - 60, c, c + 60]) { g.fillStyle = '#3a1d17'; g.fillRect(x - 1, 0, 1, w - 108); spr('pendant', x - 12, w - 108); lamp(x, w - 88, 60); }
-      lamp(c - 34, w - 42, 26, '255,190,120'); lamp(c, w + L.q * 1.4, 120, '255,206,140');
+      if (dc.lights === 'pendant') for (const x of [c - 60, c, c + 60]) { g.fillStyle = '#3a1d17'; g.fillRect(x - 1, 0, 1, w - 108); spr('pendant', x - 12, w - 108); if (up) lamp(x, w - 88, 'pendant'); }
+      lamp(c, w + L.q * 1.4, 'ceiling');
       if (dc.rug !== 'none') { const a = A[dc.rug]; g.drawImage(img.atlas, a[0], a[1], a[2], a[3], c - a[2], Math.round(w + L.q * 1.5) - a[3], a[2] * 2, a[3] * 2); }
       const list = [];
       L.t.forEach((q, i) => {
@@ -167,8 +208,8 @@
         list.push([q.y - 3, () => { mid(dc.cushion, q.px, q.y + 4); }]);
         list.push([q.y + 1, () => {
           shadow(q.cx, q.y + 1, 16); mid(dc.table, q.cx, q.y + 2); g.fillStyle = '#ffd166';
-          if (t.phase === 'eat') spr('dish_' + t.dish, q.cx - 11, q.y - 38); else spr('candle_on', q.cx - 8, q.y - 34, Math.floor(T * 6 + i) % 4, 4);
-          lamp(q.cx, q.y - 22, 30);
+          if (t.phase === 'eat') spr('dish_' + t.dish, q.cx - 11, q.y - 38); else lampSpr(dc.candle, q.cx, q.y - 18 + (A[dc.candle][3] > 16 ? 2 : 0), !s.dark.candle, i);
+          if (!s.dark.candle && t.phase !== 'eat') lamp(q.cx, q.y - 24, dc.candle.replace('_on', ''));
         }]);
         if (t.phase === 'empty') return;
         let x = q.px, y = q.y, an = 'idle', left = q.l;
@@ -182,6 +223,7 @@
           bubble(bx, by, 30, 29, have ? '#e3eab4' : '#fbf0d9'); spr('dish_' + t.dish, bx - 11, by - 27); const p = Math.max(0, t.left / C.patience(s)); bar(bx - 11, by - 7, 22, Math.min(1, p), p > .5 ? '#97a569' : p > .25 ? '#e9c871' : '#b8604a');
         }]);
       });
+      const nu = C.atDoor(s); if (nu) list.push([w + 12, () => { shadow(dx + 4, w + 12, 18); pig(nu, dx + 4, w + 12, 'happy'); bubble(dx + 4, w - 30, 24, 20, '#fbf0d9'); spr('i_heart', dx - 4, w - 49); }]);
       if (s.staff.glen) { const a = S.act.glen, r = a && T - a.t < 2.2 ? L.t[a.table] : null, tx = r ? c + (r.l ? -8 : 8) : c, ty = r ? r.y + 5 : L.bottom + 4; list.push([pos.glen ? pos.glen.y : ty, () => { go('glen', tx, ty, 'idle', 110); }]); }
       if (s.staff.racuch) list.push([w + 14, () => { go('racuch', c + 44, w + 16, 'happy'); }]);
       list.sort((a, b) => a[0] - b[0]).forEach(x => x[1]());
@@ -192,23 +234,24 @@
       spr('display_case', cx0, cy);
       const ds = Object.keys(D.DISHES).filter(d => s.stock[d] > 0).slice(-6);
       ds.forEach((d, i) => { const x = cx0 + 6 + i * 21; spr('dish_' + d, x, cy - 3); for (let k = 0; k < Math.min(5, s.stock[d]); k++) { g.fillStyle = '#47281c'; g.fillRect(x + 3 + k * 3, cy + 20, 2, 2); } });
-      lamp(c, cy + 6, 70, '255,220,160');
+      if (this.radio(s)) { const n = s.music.player + '_on', live = window.MUSIC.playing; lampSpr(n, c + 48, cy + 2, live, 0); if (live) S.notes(c + 48, cy - 14); }
+      lamp(c, cy + 6, 62, '255,220,160');
     },
-    hit(x, y) { const L = this.layout(), cy = S.H - S.bottom - 40; if (y > cy) return { type: 'counter', x, y: cy }; const i = L.t.findIndex(q => x >= q.x0 && x < q.x1 && y <= q.y + 6 && y > q.y - L.q + 6); if (i >= 0) return { type: 'table', i, x: L.t[i].cx, y: L.t[i].y - 26 }; const c = S.W / 2; if (y < L.wall && y > L.wall - 90 && x > c - 14 && x < c + 26) return y < L.wall - 54 ? { type: 'frame', x, y } : { type: 'decor' }; if (y < L.wall) return { type: 'decor' }; return null; },
+    hit(x, y) { const L = this.layout(), cy = S.H - S.bottom - 40; const c0 = S.W / 2; if (Math.abs(x - c0 - 48) < 18 && y > cy - 14 && y < cy + 12 && this.radio(S.s)) return { type: 'music' }; if (y > cy) return { type: 'counter', x, y: cy }; if (x < c0 - 50 && y > L.wall - 60 && y < L.wall + 12) return { type: 'door' }; const i = L.t.findIndex(q => x >= q.x0 && x < q.x1 && y <= q.y + 6 && y > q.y - L.q + 6); if (i >= 0) return { type: 'table', i, x: L.t[i].cx, y: L.t[i].y - 26 }; const c = S.W / 2, dc = S.s.decor, w = L.wall, on = k => this.LIT[k].test(dc[k]); if (x > c + 66 && y > w - 34 && y < w + 10 && on('corner')) return { type: 'lamp', slot: 'corner', x: c + 84, y: w - 24 }; if (Math.abs(x - c - 7) < 24 && y > w - 46 && y < w + 8 && on('hearth')) return { type: 'lamp', slot: 'hearth', x: c + 7, y: w - 40 }; if (y > w - 108 && y < w - 78 && Math.abs(x - c) > 16 && on('lights')) return { type: 'lamp', slot: 'lights', x, y: w - 88 }; if (y < L.wall && y > L.wall - 90 && x > c - 14 && x < c + 26) return y < L.wall - 54 ? { type: 'frame', x, y } : { type: 'decor' }; if (y < L.wall) return { type: 'decor' }; return null; },
     spot(i) { const q = this.layout().t[i]; return [q.cx, q.y - 26]; }
   };
   S.places = P;
   // shared with room-scene.js
-  S.kit = { g, A, img, spr, mid, shadow, tile, pig, lamp, bubble, windowSpr, time: () => T };
+  S.kit = { g, A, img, spr, mid, shadow, tile, pig, lamp, bubble, windowSpr, glass, time: () => T };
 
   S.resize = () => {
     const box = cv.parentElement.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.floor(box.width * dpr / 184)) / dpr;
     S.k = k; S.W = Math.ceil(box.width / k); S.H = Math.ceil(box.height / k);
-    cv.width = lm.width = S.W; cv.height = lm.height = S.H; cv.style.width = S.W * k + 'px'; cv.style.height = S.H * k + 'px'; g.imageSmoothingEnabled = false;
+    cv.width = S.W; cv.height = S.H; LT.resize(); cv.style.width = S.W * k + 'px'; cv.style.height = S.H * k + 'px'; g.imageSmoothingEnabled = false;
   };
   S.render = (s, now, dt) => {
-    T += dt; S.dt = dt; lamps = []; g.clearRect(0, 0, S.W, S.H);
-    const sky = S.sky(now), after = P[S.place].draw(s, now, sky), dark = light(sky, S.place === 'garden' ? 'garden' : 'inside'); glow(dark); if (after) after(); particles(dt);
+    S.s = s;     T += dt; S.dt = dt; LT.begin(T); weather(now, dt); g.clearRect(0, 0, S.W, S.H);
+    const sky = S.sky(now), after = P[S.place].draw(s, now, sky); light(sky, S.place === 'garden' ? 'garden' : 'inside'); if (S.place === 'garden' && WX.wet > 0) rain(); if (after) after(); particles(dt);
   };
   S.time = () => T;
   S.pigCanvas = (id, el, anim) => { const c = el.getContext('2d'), [row, n, fps] = ANIM[anim || 'idle'], f = Math.floor(T * fps) % n; c.imageSmoothingEnabled = false; c.clearRect(0, 0, 64, 64); c.drawImage(img[id], f * 64, row * 64, 64, 64, 0, 0, 64, 64); };

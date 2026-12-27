@@ -4,14 +4,16 @@ Reads existing repo sprites, draws the kitchen, the tables and the dishes, write
 web/bistro/assets/{atlas.png,atlas.js,pigs/*.png,bg_*.png}. Run from the repo root.
 """
 import colorsys
+import glob
 import json
 import math
 import os
 import random
 import sys
-from PIL import Image, ImageDraw
+from PIL import Image, ImageColor, ImageDraw
 
 OUT = 'web/bistro/assets'
+GRASS_TOP, PATH_X = 66, (113, 154)   # the painted path in assets/world/bg/garden_*.png
 INK = '#3a1d17'
 W0, W1, W2, W3, W4 = '#47281c', '#6f4328', '#9b6238', '#c58a52', '#e3b27a'
 CR0, CR1, CR2, CR3 = '#b79d78', '#d9c096', '#efdcb8', '#fbf0d9'
@@ -464,15 +466,46 @@ def icons():
         t.resize((n, n), Image.NEAREST).convert('RGB').save(f'{OUT}/icon-{n}.png', optimize=True)
 
 
+def garden_path():
+    """Flat flagstones seen from straight above, like the beds. The tile repeats without a seam."""
+    size, cell = 48, 12
+    rnd = random.Random(11)
+    seeds = [((i + .5 + rnd.uniform(-.28, .28)) * cell, (j + .5 + rnd.uniform(-.28, .28)) * cell, rnd.choice((0, 0, 1, 2))) for j in range(4) for i in range(4)]
+    tones = (('#c9ad83', '#dcc498', '#a98a63'), ('#bda079', '#d0b68d', '#9d7f5b'), ('#d3b98f', '#e6d0a6', '#b3946b'))
+    im = Image.new('RGBA', (size, size))
+    for y in range(size):
+        for x in range(size):
+            near = sorted((math.hypot((x - a + 24) % size - 24, (y - b + 24) % size - 24), (y - b + 24) % size - 24, t) for a, b, t in seeds)
+            gap = near[1][0] - near[0][0]
+            base, hi, lo = tones[near[0][2]]
+            col = '#6f7f45' if gap < 1.5 else (lo if near[0][1] > 0 else hi) if gap < 3.2 else base
+            im.putpixel((x, y), ImageColor.getrgb(col) + (255,))
+    sprites['path_flat'] = im
+
+
+def clean_grass(im):
+    """The painted path runs away from the viewer; the game lays its own flat one, so grass is put over it."""
+    src = im.copy()
+    for y in range(GRASS_TOP, im.height):
+        for x in range(PATH_X[0], PATH_X[1]):
+            im.putpixel((x, y), src.getpixel((x + PATH_X[1] - PATH_X[0] + 3, y)))
+
+
 def pack():
     h = 'assets/world/house/'
     g = 'assets/world/garden/'
     ext = {n: h + n + '.png' for n in ('armchair bookshelf plant_cactus plant_fern plant_flowers plant_pot plant_trailing hanging_planter rug_heart rug_round_pink rug_stripes '
            'rug_fringed wall_clock lace_curtain curtains_dots window_sun_day window_sun_evening window_sun_morning window_sun_night picture_carrot picture_pig picture_sunset mirror_wavy '
            'sofa_cosy lamp_floor_on lamp_star_on fireplace_on fairy_lights_on candle_on lamp_mushroom_on player_jukebox_on player_gramophone_on lantern_paper_on trim_baseboard lamp_arc_on lamp_lava_on lamp_salt_on '
-                                       'lamp_floor lamp_mushroom lamp_star lamp_arc lamp_lava lamp_salt fireplace candle lantern_paper').split()}
-    ext.update({n: g + n + '.png' for n in 'arch_rose bird_bath bush_berry flowerbed_daisy flowerbed_tulip lantern_garden_on pond_small tree_small watering_can grass_tuft_1 grass_tuft_2 path_stone hay_basket'.split()})
+                                       'lamp_floor lamp_mushroom lamp_star lamp_arc lamp_lava lamp_salt fireplace candle lantern_paper fairy_lights '
+                                       'player_turntable player_turntable_on player_portable player_portable_on player_gramophone player_cassette player_cassette_on player_boombox player_boombox_on player_jukebox').split()}
+    ext.update({n: g + n + '.png' for n in 'arch_rose bird_bath bush_berry flowerbed_daisy flowerbed_tulip lantern_garden_on lantern_garden torch torch_on brazier brazier_on lamp_oil lamp_oil_on campfire_base campfire_flame pond_small tree_small watering_can grass_tuft_1 grass_tuft_2 path_stone hay_basket'.split()})
     ext.update({n: 'assets/world/farm/' + n + '.png' for n in 'plot_empty plot_watered scarecrow wheelbarrow signpost barn_hay'.split()})
+    ext.update({n: 'assets/world/park/' + n + '.png' for n in ('lamp_post', 'lamp_post_on')})
+    for p in sorted(glob.glob('assets/records/*_mint.png')):
+        r = os.path.basename(p)[:-9]
+        ext['rec_' + r] = p
+        ext['album_' + r] = f'assets/records/sleeve/{r}.png'
     t = 'assets/world/tiles/'
     for n in ('floor_wood floor_wood_light floor_tiles_checker floor_stone floor_carpet_red floor_playroom_2 floor_pig_james wallpaper_cream wallpaper_lilac wallpaper_mint wallpaper_night wallpaper_peach wallpaper_sky wall_bedroom_4 wall_bedroom_1 wall_bedroom_3 wall_playroom_3 wall_pig_kuki wall_pig_ned wall_pig_james wall_pig_glen wall_pig_racuch '
               'floor_pig_glen floor_playroom_1 floor_playroom_4 floor_fleece floor_grass').split():
@@ -494,7 +527,7 @@ def pack():
     ids = json.load(open('assets/icons/icons.json'))['icons']
     for n in ('bell_pepper cucumber parsley carrot kale romaine_lettuce zucchini cherry_tomato blueberry onion chocolate clover heart heart_empty star x_star_empty gear padlock check '
               'x_close album_book gamepad palette shop place_garden place_house stall gift sparkle sound_on sound_off m_games order_scroll x_bell x_timer pig_head paint brush undo '
-              'x_help trophy cap_coin basket replay back_arrow upgrade_arrow lamp coming x_plus x_star flame seedling sapling x_music_off music_note').split():
+              'x_help trophy cap_coin basket replay back_arrow upgrade_arrow lamp coming x_plus x_star flame seedling sapling x_music_off music_note play pause x_next x_prev x_shuffle x_repeat calendar weather_cloudy weather_rain').split():
         if n in ids:
             sprites['i_' + n] = ic.crop((ids[n] * 16, 0, ids[n] * 16 + 16, 16))
     W = 512
@@ -516,6 +549,7 @@ def pack():
         im = Image.open(f'assets/world/bg/garden_{n}.png').convert('RGB')
         sky = im.crop((0, 1, im.width, 2))
         im.paste(max(sky.getcolors())[1], (0, 0, im.width, 2))  # a flat row, the game stretches it upwards
+        clean_grass(im)
         im.save(f'{OUT}/garden_{n}.png', optimize=True)
     print('atlas', at.size, len(pos))
 
@@ -526,4 +560,4 @@ if __name__ == '__main__':
     station_board(); station_pot(False); station_pot(True); station_oven(False); station_oven(True); chimney(); display_case()
     table('table_wood', W3, W4, W1); table('table_cream', CR3, R2, CR1); table('table_mint', G4, CR3, G2)
     cushion('cushion_red', R1, R2, R0); cushion('cushion_green', G2, G3, G1); cushion('cushion_blue', B2, B3, B1)
-    bed('bed', '#6f4328', '#85522f', '#56331f'); door(); wall_things(); hats(); dishes(); rooms_art.draw(); pigs(); pack(); icons()
+    bed('bed', '#6f4328', '#85522f', '#56331f'); door(); wall_things(); hats(); dishes(); rooms_art.draw(); garden_path(); pigs(); pack(); icons()

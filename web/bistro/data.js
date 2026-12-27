@@ -56,10 +56,13 @@
   D.STAFF = {
     kuki: { name: 'Kuki', job: 'Gardener', text: 'Harvests ripe beds and plants again', about: 'Lives here from the first day.', level: 2, cost: [90, 700, 2200], every: [6, 3.8, 2.2] },
     ned: { name: 'Ned', job: 'Cook', text: 'Cooks what guests are asking for', about: 'Kuki\u2019s best friend. Never far away.', level: 4, cost: [260, 1200, 3400], every: [6, 4, 2.4] },
-    james: { name: 'James', job: 'Cashier', text: 'Bigger tips, and earns while you are away', about: 'Counts everything twice.', level: 5, cost: [420, 1500, 4000], tip: [0.15, 0.3, 0.5] },
-    glen: { name: 'Glen', job: 'Waiter', text: 'Carries dishes to the tables', about: 'Quick feet, quiet voice.', level: 6, cost: [600, 1900, 4800], every: [5, 3.2, 1.8] },
-    racuch: { name: 'Racuch', job: 'Host', text: 'More guests, and they wait longer', about: 'Knows every guest by name.', level: 7, cost: [800, 2400, 6000], host: [0.2, 0.4, 0.7] }
+    james: { name: 'James', job: 'Cashier', text: 'Bigger tips, and earns while you are away', about: 'Counts everything twice.', level: 5, cost: [100, 1500, 4000], tip: [0.15, 0.3, 0.5] },
+    glen: { name: 'Glen', job: 'Waiter', text: 'Carries dishes to the tables', about: 'Quick feet, quiet voice.', level: 6, cost: [100, 1900, 4800], every: [5, 3.2, 1.8] },
+    racuch: { name: 'Racuch', job: 'Host', text: 'More guests, and they wait longer', about: 'Knows every guest by name.', level: 7, cost: [100, 2400, 6000], host: [0.2, 0.4, 0.7] }
   };
+  // Who comes when: real days since the first start of the game. The clock also runs while the game is closed, a pig waits
+  // at the door until somebody opens, and nobody jumps the queue. Kuki and Ned are here from the start (Ned cooks from level 4).
+  D.ARRIVALS = { kuki: 0, ned: 0, james: 90, glen: 105, racuch: 130 };
   D.OFFLINE_MAX_H = 6;
   D.GUESTS = {
     olive: { name: 'Olive', fav: 'garden_salad', note: 'Comes for lunch, stays for the window seat.' },
@@ -78,11 +81,27 @@
     floor: { name: 'Floor', items: { floor_wood: ['Oak planks', 0, 0], floor_wood_light: ['Birch planks', 140, 2], floor_tiles_checker: ['Bakery checker', 220, 3], floor_stone: ['Old stone', 300, 3], floor_playroom_2: ['Woven straw', 420, 4], floor_pig_james: ['Blue slate', 700, 5] } },
     table: { name: 'Tables', items: { table_wood: ['Plain oak', 0, 0], table_cream: ['Cream cloth', 240, 3], table_mint: ['Mint cloth', 480, 5] } },
     cushion: { name: 'Cushions', items: { cushion_red: ['Brick', 0, 0], cushion_green: ['Moss', 100, 2], cushion_blue: ['Dusk', 160, 2] } },
+    candle: { name: 'Table lights', items: { candle_on: ['Candles', 0, 0], lamp_salt_on: ['Salt lamps', 180, 2], lamp_oil_on: ['Oil lamps', 260, 3], lamp_lava_on: ['Lava lamps', 440, 4] } },
     lights: { name: 'Lights', items: { none: ['No lights', 0, 0], fairy_lights_on: ['Fairy lights', 200, 4], bunting: ['Bunting', 150, 3], pendant: ['Green pendants', 380, 5] } },
     hearth: { name: 'Main spot', items: { bookshelf: ['Bookshelf', 0, 0], sofa_cosy: ['Cosy sofa', 350, 4], player_jukebox_on: ['Jukebox', 650, 6], fireplace_on: ['Fireplace', 1200, 9] } },
-    corner: { name: 'Corner', items: { plant_fern: ['Fern', 0, 0], plant_flowers: ['Tulips', 60, 1], lamp_floor_on: ['Floor lamp', 160, 3], lamp_mushroom_on: ['Mushroom lamp', 260, 4], lamp_star_on: ['Star lamp', 420, 5] } },
+    corner: { name: 'Corner', items: { plant_fern: ['Fern', 0, 0], plant_flowers: ['Tulips', 60, 1], lamp_floor_on: ['Floor lamp', 160, 3], lamp_mushroom_on: ['Mushroom lamp', 260, 4], lamp_star_on: ['Star lamp', 420, 5], lamp_arc_on: ['Arc lamp', 560, 6] } },
     wall: { name: 'Wall picture', items: { picture_carrot: ['Carrot', 0, 0], wall_clock: ['Clock', 70, 1], picture_pig: ['Portrait', 110, 2], picture_sunset: ['Sunset', 170, 3], hanging_planter: ['Planter', 150, 2] } },
-    rug: { name: 'Rug', items: { none: ['No rug', 0, 0], rug_stripes: ['Stripes', 0, 1], rug_heart: ['Heart', 190, 3], rug_round_pink: ['Round pink', 230, 3], rug_fringed: ['Fringed', 400, 4] } }
+    rug: { name: 'Rug', items: { none: ['No rug', 0, 0], rug_stripes: ['Stripes', 0, 1], rug_heart: ['Heart', 190, 3], rug_round_pink: ['Round pink', 230, 3], rug_fringed: ['Fringed', 400, 4] } },
+    path: { name: 'Garden lamps', items: { lantern_garden_on: ['Lanterns', 0, 0], torch_on: ['Torches', 220, 3], lamp_post_on: ['Street lamps', 380, 4] } },
+    yard: { name: 'Garden corner', items: { flowerbed_tulip: ['Tulip bed', 0, 0], bird_bath: ['Bird bath', 130, 2], brazier_on: ['Brazier', 260, 3], campfire_base: ['Campfire', 620, 6] } }
+  };
+  D.LAMP_SPOTS = ['hearth', 'corner', 'lights', 'candle', 'path', 'yard'];
+  // How each lamp shines: c colour, r reach in pixels, k strength, f flicker (or pulse: a slow swell this fast),
+  // to = colour it drifts to, cone = shade (light goes up and down) or fire (light goes into the room), warm = warms the whole place.
+  D.LIGHTS = {
+    lamp_floor: { c: '255,184,97', r: 80, k: 1, f: .015, cone: 'shade' }, lamp_mushroom: { c: '255,140,56', r: 64, k: 1.05, f: .02 }, lamp_star: { c: '255,214,120', r: 66, k: .95, f: .02 },
+    lamp_arc: { c: '255,179,90', r: 96, k: 1, f: .015, cone: 'shade' }, lamp_salt: { c: '255,148,115', r: 48, k: .8, f: .1, pulse: 1.3 }, lamp_lava: { c: '142,59,110', to: '232,98,44', r: 50, k: .95, f: .06, pulse: .9 },
+    lamp_oil: { c: '255,190,96', r: 52, k: .9, f: .06 }, lantern_paper: { c: '255,219,153', r: 72, k: .8, f: .01 }, candle: { c: '255,204,107', r: 40, k: .9, f: .12 },
+    fireplace: { c: '255,122,51', r: 112, k: 1.15, f: .12, cone: 'fire', warm: .8 }, fairy_lights: { c: '255,200,120', r: 28, k: .3, f: .15 }, pendant: { c: '255,214,150', r: 66, k: .85, f: .01, cone: 'shade' },
+    torch: { c: '255,150,64', r: 66, k: 1, f: .14 }, brazier: { c: '255,128,54', r: 74, k: 1.05, f: .14 }, campfire: { c: '255,132,56', r: 104, k: 1.2, f: .14 }, lantern_garden: { c: '255,196,104', r: 54, k: .95, f: .05 },
+    lamp_post: { c: '255,224,160', r: 78, k: 1, f: .01 }, barn: { c: '255,190,110', r: 36, k: .7, f: .02 }, moon: { c: '150,170,220', r: 150, k: .32, f: 0 },
+    player_jukebox: { c: '255,128,77', to: '232,120,170', r: 58, k: .9, f: .08, pulse: 4 }, player_boombox: { c: '230,230,128', r: 30, k: .6, f: .2 },
+    oven: { c: '255,140,60', r: 70, k: 1.05, f: .1, cone: 'fire' }, stove: { c: '255,140,60', r: 38, k: .8, f: .1 }, ceiling: { c: '255,206,140', r: 118, k: .62, f: 0 }, room: { c: '214,190,220', r: 130, k: .3, f: 0 }
   };
   D.GOALS = [
     { text: 'Plant 2 beds in the garden', stat: 'planted', n: 2, coins: 10, place: 'garden' },
@@ -104,7 +123,7 @@
     { text: 'Deliver a party order', stat: 'orders', n: 1, coins: 150, sheet: 'orders' },
     { text: 'Make a room cosy: 3 stars', stat: 'cosy', n: 3, coins: 200, place: 'room', room: 1 },
     { text: 'Serve 60 guests', stat: 'served', n: 60, coins: 200, place: 'bistro' },
-    { text: 'Have 3 pigs in the team', stat: 'hired', n: 3, coins: 250, sheet: 'staff' },
+    { text: 'Have 2 pigs in the team', stat: 'hired', n: 2, coins: 250, sheet: 'staff' },
     { text: 'Collect 5 decorations', stat: 'decorBought', n: 5, coins: 300, sheet: 'decor' },
     { text: 'Finish 3 crystal pictures', stat: 'pictures', n: 3, coins: 300, sheet: 'coloring' },
     { text: 'Serve 150 guests', stat: 'served', n: 150, coins: 500, place: 'bistro' },
