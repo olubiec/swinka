@@ -12,7 +12,7 @@ setTimeout(() => { console.error('timeout'); process.exit(1); }, 170000).unref()
     const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), p = await c.newPage(); p.setDefaultTimeout(8000);
     p.on('pageerror', e => errs.push(e.stack)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text() + ' ' + m.location().url); }); return p;
   };
-  const p = await mk(390, 844), wait = ms => p.waitForTimeout(ms), ev = f => p.evaluate(f); let n = 0;
+  const p = await mk(390, 844), wait = ms => p.waitForTimeout(ms), ev = (f, a) => p.evaluate(f, a); let n = 0;
   const shot = async name => { if (OUT) await p.screenshot({ path: path.join(OUT, String(++n).padStart(2, '0') + '-' + name + '.png') }); };
   const tapAt = async (pl, i) => {
     const q = await p.evaluate(([pl, i]) => { const L = SCENE.places[pl].layout(), q = pl === 'garden' ? { x: L[i].cx, y: L[i].y + 12 } : { x: L.st[i].cx, y: L.st[i].base - 14 }; return [q.x * SCENE.k, q.y * SCENE.k]; }, [pl, i]);
@@ -110,15 +110,31 @@ setTimeout(() => { console.error('timeout'); process.exit(1); }, 170000).unref()
   await p.tap('[data-act="tab:space"]'); await shot('shop-space'); await closeSheet();
   for (const [btn, name] of [['#levelBtn', 'guests'], ['#ordersBtn', 'order'], ['#menuBtn', 'settings']]) { await p.tap(btn); await wait(200); await shot(name); await closeSheet(); }
   // pigs: Ned's card, a snack, a walk on the screen, petting and carrying
+  await ev(() => { GAME.s.veg.carrot = 40; }); // Ned cooks on his own and may have used them all
   await p.tap('[data-p=shop]'); await p.tap('[data-act="tab:staff"]'); await shot('pigs'); await p.tap('.link[data-act="pig:ned"]'); await wait(200); await shot('pig-ned');
   const kale = await ev(() => GAME.s.veg.carrot); await p.tap('[data-act="snack:ned/carrot"]'); assert.equal(await ev(() => GAME.s.veg.carrot), kale - 1, 'Ned ate a carrot');
   await p.tap('[data-act="walk:ned"]'); assert(await ev(() => GAME.s.walk.ned && GAME.s.walk.kuki), 'Ned walks with Kuki'); await closeSheet();
+  // in the garden a pig stays where it is put down, the gardener too, and a tap on a pig still reaches the bed behind it
+  await ev(() => { GAME.s.staff.kuki = 1; GAME.s.timers.kuki = -60; GAME.s.plots.forEach(q => { q.crop = null; }); }); await p.tap('[data-p=garden]'); await wait(1500);
+  for (const id of ['kuki', 'ned']) {
+    const [gx, gy] = await ev(i => { const r = WALKERS.list[i].el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, id), to = id === 'kuki' ? 330 : 380;
+    await touch('touchStart', [{ x: gx, y: gy }]); for (let i = 1; i <= 8; i++) await touch('touchMove', [{ x: gx + (195 - gx) * i / 8, y: gy + (to - gy) * i / 8 }]); await wait(120); await touch('touchEnd', []); await wait(400);
+    const y = await ev(i => WALKERS.list[i].y, id); assert(Math.abs(y - to) < 60, `${id} stays up in the garden: ${y}`);
+  }
+  await shot('garden-pigs-up');
+  await ev(() => { const n = WALKERS.list.ned, L = SCENE.places.garden.layout()[1], k = SCENE.k; n.act = 'idle'; n.left = 60; n.x = L.cx * k; n.y = n.base = (L.y + 30) * k; }); await wait(150);
+  const nb = await ev(() => { const r = WALKERS.list.ned.el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await p.touchscreen.tap(...nb); await wait(100); assert(await ev(() => !!GAME.s.plots[1].crop), 'the tap reaches the bed');
+  // rush hour
+  await p.tap('[data-p=bistro]'); await wait(400); await ev(() => { GAME.s.level = Math.max(5, GAME.s.level); GAME.s.rush.at = 0; for (const d in DATA.DISHES) GAME.s.stock[d] = 9; }); await wait(200); await p.tap('#rush'); await wait(200); await shot('rush');
+  await p.tap('[data-act=rush]'); await wait(300); assert(await ev(() => !!GAME.s.rush.on && document.querySelector('#rush').className === 'live')); await wait(3500); await shot('rush-live');
+  await ev(() => { const o = GAME.s.rush.on; o.come = 0; o.ok = CORE.rushPlan(GAME.s, o.grade).n; }); await wait(400); assert((await p.innerText('#sheet')).includes('happy'), 'the result is shown'); await shot('rush-end'); await p.tap('#sheet .close');
+  await ev(() => { delete GAME.s.staff.kuki; });
   await p.tap('[data-p=bistro]'); await wait(1500); await shot('walkers');
   const spot = id => p.evaluate(i => { const r = WALKERS.list[i].el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, id), bond = await ev(() => GAME.s.bond.ned);
   await ev(() => { Object.assign(WALKERS.list.ned, { act: 'idle', left: 99, x: 100 }); Object.assign(WALKERS.list.kuki, { act: 'idle', left: 99, x: 300 }); }); await wait(100);
   await p.touchscreen.tap(...await spot('ned')); assert(await ev(() => GAME.s.bond.ned) > bond, 'petting counts');
   const [nx, ny] = await spot('ned'); await touch('touchStart', [{ x: nx, y: ny }]); for (let i = 1; i <= 5; i++) await touch('touchMove', [{ x: nx + i * 20, y: ny - i * 40 }]); await wait(100); await shot('walker-carried');
-  assert((await spot('ned'))[1] < ny - 150, 'the pig is carried'); await touch('touchEnd', []); await wait(1200); assert(Math.abs((await spot('ned'))[1] - ny) < 3, 'and lands again');
+  assert((await spot('ned'))[1] < ny - 150, 'the pig is carried'); await touch('touchEnd', []); await wait(1200); assert(Math.abs((await spot('ned'))[1] - ny) < 3 || await ev(() => !!WALKERS.list.ned.on), 'and lands again, on the floor or on the counter');
   await wait(300); const [tx, ty] = await spot('ned'); await touch('touchStart', [{ x: tx, y: ty }]); for (let i = 1; i <= 6; i++) { await touch('touchMove', [{ x: tx + i * 12, y: ty - i * 40 }]); await wait(12); } await touch('touchEnd', []);
   const thrown = await ev(() => { const n = WALKERS.list.ned; return [n.vx, n.vy, n.held]; }); assert(thrown[0] > 100 && thrown[1] < -100 && !thrown[2], 'a swing throws the pig ' + thrown); await wait(250); await shot('walker-thrown'); await wait(3500);
   assert(await ev(() => { const n = WALKERS.list.ned; return !n.vy && n.x > 0 && n.x < innerWidth && n.y > 0 && n.y < innerHeight; }), 'and it comes to rest on the screen');

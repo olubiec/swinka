@@ -4,24 +4,27 @@
 const C = require('../../web/bistro/core.js'), D = require('../../web/bistro/data.js');
 const T0 = 1e12, DAY = 864e5, keys = Object.keys;
 // sessions: hours of the day at which the game is opened, min: how long, act: seconds between two actions, minis: games a day,
+// hand: chance of gold and of green for one stop of the marker, rush: how full the counter should be before the doors open,
 // cells: crystals laid a day, idle: hours a day with the window open and nobody playing
 const PROFILES = {
-  casual: { sessions: [19], min: 10, act: 2.5, minis: 1, cells: 250 },
-  regular: { sessions: [8, 13, 20], min: 10, act: 1.5, minis: 3, cells: 700 },
-  heavy: { sessions: [8, 12, 17, 21], min: 30, act: 1, minis: 6, cells: 2500 },
-  desk: { sessions: [9, 13, 16], min: 10, act: 1.5, minis: 1, cells: 400, idle: 7 }
+  newcomer: { sessions: [19], min: 10, act: 4, minis: 1, cells: 150, hand: [.2, .4], rush: .3 },
+  casual: { sessions: [19], min: 10, act: 2.5, minis: 1, cells: 250, hand: [.4, .4], rush: .5 },
+  regular: { sessions: [8, 13, 20], min: 10, act: 1.5, minis: 3, cells: 700, hand: [.55, .35], rush: .6 },
+  heavy: { sessions: [8, 12, 17, 21], min: 30, act: 1, minis: 6, cells: 2500, hand: [.75, .2], rush: .8 },
+  desk: { sessions: [9, 13, 16], min: 10, act: 1.5, minis: 1, cells: 400, idle: 7, hand: [.55, .35], rush: .6 }
 };
 const SIZE = { small: 640, pigs: 2200, big: 6400 }, BOOK = [].concat(Array(12).fill('small'), Array(8).fill('pigs'), Array(12).fill('big'));
 
 function run(name, days, seed0, old) { // old: the game was started this many days ago
   const P = PROFILES[name]; let seed = seed0 || 7; const keep = C.rnd; C.rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const s = C.newState(T0); s.since -= (old || 0) * DAY; const inn = {}, out = {}, log = [], firsts = {}; let now = T0, laid = 0, book = 0, petted = 0;
+  const s = C.newState(T0); s.since -= (old || 0) * DAY; const inn = {}, out = {}, log = [], firsts = {}, rushes = []; let now = T0, day = 0, lost = 0, dry = 0, dryAt = 0, bought = 0, laid = 0, book = 0, petted = 0;
   const flow = (k, f) => { const c = s.coins, r = f(); const d = s.coins - c; if (d > 0) inn[k] = (inn[k] || 0) + d; if (d < 0) out[k] = (out[k] || 0) - d; if (!Number.isFinite(s.coins) || s.coins < 0) throw new Error('coins ' + s.coins + ' after ' + k); return r; };
   const first = k => { if (!firsts[k]) firsts[k] = [(now - T0) / DAY, played / 60]; };
   let played = 0;
   const tick = to => {
     now = to; const c = s.coins, ev = C.tick(s, now), by = {}; let known = 0;
-    for (const e of ev) if (e.coins) { const k = { pay: 'guests', friend: 'friends', level: 'levels', offline: 'offline', wish: 'wishes' }[e.type] || e.type; inn[k] = (inn[k] || 0) + e.coins; known += e.coins; }
+    for (const e of ev) if (e.coins) { const k = { pay: 'guests', rush: 'rushes', friend: 'friends', level: 'levels', offline: 'offline', wish: 'wishes' }[e.type] || e.type; inn[k] = (inn[k] || 0) + e.coins; known += e.coins; }
+    for (const e of ev) if (e.type === 'rush') { rushes.push([day, e.grade, e.stars]); if (e.stars === 3) first('rush grade ' + e.grade); } else if (e.type === 'gaveup') lost++;
     if (s.coins - c !== known) inn.other = (inn.other || 0) + s.coins - c - known;
     return ev;
   };
@@ -46,23 +49,26 @@ function run(name, days, seed0, old) { // old: the game was started this many da
     for (const g of keys(D.SKINS)) for (const k of keys(D.SKINS[g])) if (!s.skins[k] && D.THEMES.kuki[g] !== k) l.push([D.SKINS[g][k][1], 'skins', () => C.setSkin(s, 'kuki', g, k)]);
     return l.sort((a, b) => a[0] - b[0]);
   };
+  let where = ''; // walking from the kitchen to the bistro or the garden takes a second
   const act = () => {
+    if (C.rushReady(s) && C.dishes(s).filter(d => s.stock[d] > 0).length >= C.dishes(s).length * P.rush) return C.startRush(s, rushes.length && rushes[rushes.length - 1][2] === 0 ? Math.max(1, s.rush.grade - 1) : s.rush.grade);
     if (C.goalDone(s)) return flow('goals', () => C.claimGoal(s));
     const q0 = C.team(s).find(id => s.wish[id] && ['use', 'play', 'pet'].includes(s.wish[id].k)); if (q0) return flow('wishes', () => s.wish[q0].k === 'pet' ? C.petPig(s, q0, []) : C.grant(s, q0, s.wish[q0].k, s.wish[q0].v, []));
-    const w = s.tables.findIndex(t => t.phase === 'wait' && s.stock[t.dish] > 0); if (w >= 0) return C.serve(s, w, []);
-    const lv = () => []; if (keys(s.stations).some(a => flow('levels', () => C.collect(s, a, now, lv())).length)) return;
+    const w = s.tables.findIndex(t => t.phase === 'wait' && s.stock[t.dish] > 0); if (w >= 0) { where = 'bistro'; return C.serve(s, w, []); }
+    const lv = () => []; if (keys(s.stations).some(a => flow('levels', () => C.collect(s, a, now, lv())).length)) { where = 'kitchen'; return; }
     const want = s.tables.filter(t => t.phase === 'wait').map(t => t.dish).concat(C.dishes(s).filter(d => (s.stock[d] || 0) < (s.order && s.order.need[d] || 0)), C.dishes(s).filter(d => (s.stock[d] || 0) < 3).reverse());
-    const d = want.find(x => !C.whyNot(s, x)); if (d) { C.cook(s, d, now); return C.prepare(s, s.stations[D.DISHES[d].at].jobs.slice(-1)[0], 6); } // always perfect: the most the bar can give
-    const r = s.plots.findIndex(p => p.crop && C.growth(p, now) >= 1); if (r >= 0) return C.harvest(s, r, now);
-    const f = s.plots.findIndex(p => p.open && !p.crop); if (f >= 0) return C.plant(s, f, C.wantCrop(s), now);
+    const d = want.find(x => !C.whyNot(s, x)); if (d) { where = 'kitchen'; C.cook(s, d, now); let p = 0; for (let i = 0; i < 3; i++) { const r = C.rnd(); p += r < P.hand[0] ? 2 : r < P.hand[0] + P.hand[1] ? 1 : 0; } C.prepare(s, s.stations[D.DISHES[d].at].jobs.slice(-1)[0], p); return 'hand'; }
+    const r = s.plots.findIndex(p => p.crop && C.growth(p, now) >= 1); if (r >= 0) { where = 'garden'; return C.harvest(s, r, now); }
+    const f = s.plots.findIndex(p => p.open && !p.crop); if (f >= 0) { where = 'garden'; return C.plant(s, f, C.wantCrop(s), now); }
     if (C.orderReady(s)) return flow('orders', () => C.deliver(s, []));
     if (now - petted > 3e4) { petted = now; return flow('wishes', () => C.petPig(s, C.team(s)[Math.floor(C.rnd() * C.team(s).length)], [])); }
     for (const id of C.team(s)) { const q = s.wish[id]; if (q && q.k !== 'have' && (q.k !== 'snack' || s.veg[q.v] > 0)) return flow('wishes', () => q.k === 'snack' ? C.feedPig(s, id, q.v, []) : q.k === 'pet' ? C.petPig(s, id, []) : C.grant(s, id, q.k, q.v, [])); }
   };
+  const buy = () => { if (day < 60) { if (played / 60 - bought > dry) { dry = played / 60 - bought; dryAt = day + 1; } } bought = played / 60; };
   const shop = () => {
     for (let n = 0; n < 6; n++) {
-      const u = useful()[0]; if (u && u[0] <= s.coins) { flow(u[1], u[2]); continue; }
-      const p = pretty()[0]; if (p && p[0] <= s.coins * (u ? .2 : 1)) { flow(p[1], p[2]); continue; }
+      const u = useful()[0]; if (u && u[0] <= s.coins) { flow(u[1], u[2]); buy(); continue; }
+      const p = pretty()[0]; if (p && p[0] <= s.coins * (u ? .2 : 1)) { flow(p[1], p[2]); buy(); continue; }
       break;
     }
     for (const id of C.team(s)) { // "I would like to have..." costs coins, so it is part of the shopping
@@ -73,12 +79,12 @@ function run(name, days, seed0, old) { // old: the game was started this many da
     if (s.feasts && useful().length === 1) first('only feasts left'); if (!pretty().length) first('everything pretty');
     flow('trophies', () => C.trophies(s)); first('level ' + s.level); for (const p of keys(s.staff)) first(p); if (!C.goal(s)) first('last goal');
   };
-  for (let day = 0; day < days; day++) {
+  for (; day < days; day++) {
     const start = T0 + day * DAY, before = { ...inn }, had = s.coins;
     for (const h of P.sessions) {
       tick(Math.max(now, start + h * 36e5));
       if (C.presentReady(s, 'd' + day)) flow('present', () => C.openPresent(s, 'd' + day));
-      let wait = 0; for (let sec = 0; sec < P.min * 60; sec += .5) { played += .5; tick(now + 500); wait += .5; if (wait >= P.act) { wait = 0; act(); } if (sec % 30 === 0) shop(); }
+      let wait = 0; for (let sec = 0; sec < P.min * 60; sec += .5) { played += .5; tick(now + 500); wait += .5; if (wait >= P.act) { const was = where; wait = act() === 'hand' ? -4 : 0; if (where !== was) wait -= 1; } if (sec % 30 === 0) shop(); }
     }
     for (let m = 0; m < P.minis; m++) flow('minis', () => C.miniReward(s, 'catch', 34, 'd' + day));
     laid += P.cells; while (book < BOOK.length && laid >= SIZE[BOOK[book]]) { laid -= SIZE[BOOK[book]]; const id = 'p' + book; s.art[id] = { b: '', n: 0, done: true }; flow('pictures', () => C.finishPicture(s, id, BOOK[book])); book++; }
@@ -87,7 +93,7 @@ function run(name, days, seed0, old) { // old: the game was started this many da
     const earned = keys(inn).reduce((n, k) => n + inn[k] - (before[k] || 0), 0);
     log.push({ day: day + 1, level: s.level, coins: s.coins, earned, useful: useful().length, pretty: pretty().length, cosy: C.cosy(s, 'kuki').lv, goal: s.goal, stars: s.stats.recipes || 0, feasts: s.feasts });
   }
-  C.rnd = keep; return { name, s, inn, out, log, firsts, hours: played / 3600 };
+  C.rnd = keep; return { name, s, inn, out, log, firsts, rushes, lost, dry, dryAt, hours: played / 3600 };
 }
 module.exports = { run, PROFILES };
 
@@ -96,6 +102,7 @@ if (require.main === module) {
   for (const n of keys(PROFILES)) {
     if (only && only !== n) continue; const r = run(n, days, 7, +process.argv[4]), top = o => keys(o).sort((a, b) => o[b] - o[a]).map(k => `${k} ${o[k]}`).join(', ');
     console.log(`\n== ${n}: ${r.hours.toFixed(1)} h played, level ${r.s.level}, ${r.s.coins} left over`); console.log('in:  ' + top(r.inn)); console.log('out: ' + top(r.out));
+    const by = {}; for (const [d, g, n] of r.rushes) (by[g] = by[g] || [0, 0, 0, 0])[n]++; console.log('rush: ' + keys(by).map(g => `${g}: ${by[g].join('/')}`).join(', ') + `; guests that left: ${r.lost} of ${r.lost + r.s.stats.served}`); console.log('longest wait without buying: ' + Math.round(r.dry) + ' min of play, until day ' + r.dryAt);
     console.log('    day  level  coins earned useful pretty   cosy   goal  stars feasts'); for (const l of r.log) if ([1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60, 90, 105, 120, 130, 150].includes(l.day)) console.log([l.day, l.level, l.coins, l.earned, l.useful, l.pretty, l.cosy, l.goal, l.stars, l.feasts].map(x => String(x).padStart(7)).join(''));
     console.log('first: ' + keys(r.firsts).filter(k => !/level (?!5$|10$|14$|20$|30$|50$)/.test(k)).map(k => `${k}: day ${r.firsts[k][0].toFixed(1)} (${Math.round(r.firsts[k][1])} min)`).join('; '));
   }

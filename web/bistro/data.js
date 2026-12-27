@@ -24,7 +24,7 @@
   // Widths are parts of the bar, speed is bars per second. A batch that was not prepared is a plain batch, never a worse one.
   D.PREP = {
     steps: { board: ['Wash', 'Chop', 'Toss'], pot: ['Chop', 'Stir', 'Season'], oven: ['Knead', 'Shape', 'Glaze'] },
-    good: .32, perfect: .11, speed: .7, step: .12, level: .02, fine: 3, best: 5, faster: .75, extra: 1
+    good: .32, perfect: .11, star: .012, speed: .7, step: .12, level: .02, fine: 3, best: 5, faster: .75, extra: 1 // star: every recipe star makes the gold this much wider
   };
   // need = vegetables for one batch of two portions; price is per portion
   D.DISHES = {
@@ -73,12 +73,21 @@
   D.OFFLINE = { maxH: 6, minSec: 120, base: 3, perPig: 2, alone: .5, james: .25 };
   // Nobody touched the game for `after` seconds: guests come this many times less often (the Windows app can stay open all day).
   D.QUIET = { after: 600, slower: 25 };
+  // You brought the dish while more than `part` of the patience was left: bigger tip. Helpers do not get it.
+  D.QUICK = { part: .6, tip: .15 };
+  // Every level after `from` adds charm: the town talks about the bistro.
+  D.FAME = { from: 14, charm: 1 };
+  // Rush hour: the player starts it. Grade g brings guests[0] + guests[1] * g guests, one every `every` seconds, with less patience
+  // each grade: [first grade, change per grade, limit]. They order anything on the menu, not only what is ready.
+  // pace: every grade walks and eats this much faster.
+  // need = part of the guests served for 1, 2, 3 stars; pay = bonus in average menu prices per guest. `pass` stars open the next grade.
+  D.RUSH = { level: 4, grades: 20, guests: [5, 3], every: [3.6, -.18, .8], patience: [38, -1.6, 9], pace: .08, need: [.6, .8, 1], pay: [.3, .6, 1.2], pass: 2, rest: 480, again: 60 };
   // Party orders: pays `pay` times the menu price; seconds until the next one after a delivery, and after sending one away.
   D.ORDER = { level: 3, pay: 2.5, next: 300, swap: 60 };
   // Recipe stars: batches cooked before a star can be earned, its price in menu prices of the dish, and what a star adds to the dish.
-  D.RECIPE = { cooked: [5, 15, 40, 90, 180], cost: [15, 50, 150, 700, 2500], more: .08 };
-  // A feast for the whole town: every one costs `grow` times more than the last and adds charm for good, so coins never run out of use.
-  D.FEAST = { level: 12, cost: 20000, grow: 1.2, charm: 1 };
+  D.RECIPE = { cooked: [5, 15, 40, 90, 180], cost: [15, 50, 150, 500, 1800], more: .08 };
+  // A feast for the whole town adds charm for good. The next one costs `grow` of the first price more, so coins never run out of use.
+  D.FEAST = { level: 12, cost: 12000, grow: .5, charm: 1 };
   D.GUESTS = {
     olive: { name: 'Olive', fav: 'garden_salad', note: 'Comes for lunch, stays for the window seat.' },
     domino: { name: 'Domino', fav: 'carrot_soup', note: 'Counts the floor tiles while waiting.' },

@@ -51,7 +51,7 @@
   const KEYS = [[0, 'day'], [.42, 'day'], [.5, 'evening'], [.6, 'evening'], [.68, 'night'], [.86, 'night'], [.92, 'morning'], [.96, 'morning'], [1, 'day']];
   S.sky = now => { const d = day(now); for (let i = 1; i < KEYS.length; i++) if (d <= KEYS[i][0]) { const a = KEYS[i - 1], b = KEYS[i]; return { a: a[1], b: b[1], t: (d - a[0]) / (b[0] - a[0]) }; } };
   const AMB = { inside: { day: [255, 250, 240], evening: [226, 186, 168], night: [124, 110, 158], morning: [255, 236, 214] }, garden: { day: [255, 255, 255], evening: [244, 196, 170], night: [158, 164, 206], morning: [255, 238, 214] } };
-  function light(sky, where) { const q = AMB[where]; const grey = where === 'garden' ? [.24, .17, .1] : [.12, .09, .05]; LT.apply(q[sky.a].map((v, i) => Math.round((v + (q[sky.b][i] - v) * sky.t) * (1 - grey[i] * (WX.w * .7 + WX.wet * .3))))); }
+  function light(sky, where) { const q = AMB[where]; S.amb = q[sky.a].map((v, i) => v + (q[sky.b][i] - v) * sky.t).reduce((a, b) => a + b) / 765; const grey = where === 'garden' ? [.24, .17, .1] : [.12, .09, .05]; LT.apply(q[sky.a].map((v, i) => Math.round((v + (q[sky.b][i] - v) * sky.t) * (1 - grey[i] * (WX.w * .7 + WX.wet * .3))))); }
   // ---- weather: w goes slowly from 0 to 1 while it gets cloudy, wet while it rains ----
   const WX = S.weather = { w: 0, wet: 0, type: 'clear' };
   function weather(now, dt) {
@@ -96,6 +96,7 @@
   // ---- places ----
   const P = {};
   P.garden = {
+    lawn() { return Math.round(S.H * .3) + 22; }, // pigs can stand anywhere from here down
     tops() { const hz = Math.round(S.H * .3) - 14, x = S.W / 2 + 62; return [[x - 22, x + 22, hz - 8]]; },
     layout() { const top = Math.round(S.H * .3), rows = 4, gap = Math.min(50, Math.floor((S.H - S.bottom - 30 - top - 34) / rows)); this.rows = gap; return Array.from({ length: 12 }, (_, i) => { const cx = S.W / 2 + (i % 3 - 1) * 61; return { x: cx - 28, y: top + 34 + Math.floor(i / 3) * gap, w: 56, h: 30, cx }; }); },
     draw(s, now, sky) {
@@ -123,7 +124,6 @@
       const yd = s.decor.yard, [yx, yy] = this.yard(L), fire = lit && !s.dark.yard; if (yd === 'campfire_base') { shadow(yx, yy, 17); mid(yd, yx, yy + 2); if (fire) { mid('campfire_flame', yx, yy - 6, Math.floor(T * 9) % (A.campfire_flame[2] / 32), A.campfire_flame[2] / 32); lamp(yx, yy - 14, 'campfire'); } } else if (yd === 'brazier_on') { shadow(yx, yy, 8); lampSpr(yd, yx, yy, fire, 3); if (fire) lamp(yx, yy - 11, 'brazier'); } else mid(yd, yx, yy);
       if (lit) lamp(mx + 62, hz + 12, 'barn');
       lamp(mx, (L[0].y + end) / 2, 'moon');
-      if (s.staff.kuki) { const a = S.act.kuki, r = a && T - a.t < 2.6 ? L[a.plot] : null; const tx = r ? r.cx - 6 : S.W / 2 + Math.sin(T * .22) * 52, ty = r ? r.y + 36 : L[0].y - 2; go('kuki', tx, ty, 'eat'); }
       return () => { // above the darkness
         if (on && !S.still) for (const [px, py] of seats) for (let k = 0; k < 2; k++) { const t = T * (2.1 + k * .7) + px + k * 3; g.fillStyle = k ? '#efdcb8' : '#fbf0d9'; g.fillRect(Math.round(px + Math.sin(t) * (7 + k * 4)), Math.round(py - lampTop(post) + Math.cos(t * 1.6) * 6), 1 + (Math.floor(T * 12 + k) % 2), 1); } // moths
         if (night > .2) for (let i = 0; i < 16; i++) { const x = (i * 53 + Math.sin(T * .5 + i) * 14) % S.W, y = hz + 20 + (i * 71) % (S.H - hz - 60) + Math.cos(T * .7 + i * 2) * 9, a = (Math.sin(T * 2 + i * 1.7) + 1) / 2 * night; g.fillStyle = `rgba(246,226,120,${a})`; g.fillRect(Math.round(x), Math.round(y), 2, 2); g.fillStyle = `rgba(246,226,120,${a * .25})`; g.fillRect(Math.round(x) - 2, Math.round(y) - 2, 6, 6); }
@@ -223,7 +223,7 @@
         list.push([t.phase === 'in' || t.phase === 'out' ? y : q.y + 1.5, () => { shadow(x, y, 20); pig(t.guest, x, y, an, left, i * .4); }]);
         if (t.phase === 'wait') list.push([999, () => {
           const have = s.stock[t.dish] > 0, up = have && !S.still ? Math.round(Math.abs(Math.sin(T * 4 + i)) * 2) : 0, bx = q.l ? q.cx + 5 : q.cx - 5, by = q.y - 27 - up;
-          bubble(bx, by, 30, 29, have ? '#e3eab4' : '#fbf0d9'); spr('dish_' + t.dish, bx - 11, by - 27); const p = Math.max(0, t.left / C.patience(s)); bar(bx - 11, by - 7, 22, Math.min(1, p), p > .5 ? '#97a569' : p > .25 ? '#e9c871' : '#b8604a');
+          bubble(bx, by, 30, 29, have ? '#e3eab4' : '#fbf0d9'); spr('dish_' + t.dish, bx - 11, by - 27); const p = Math.max(0, t.left / t.max); bar(bx - 11, by - 7, 22, Math.min(1, p), p > .5 ? '#97a569' : p > .25 ? '#e9c871' : '#b8604a');
         }]);
       });
       const nu = C.atDoor(s); if (nu) list.push([w + 12, () => { shadow(dx + 4, w + 12, 18); pig(nu, dx + 4, w + 12, 'happy'); bubble(dx + 4, w - 30, 24, 20, '#fbf0d9'); spr('i_heart', dx - 4, w - 49); }]);
@@ -257,7 +257,7 @@
     const sky = S.sky(now), after = P[S.place].draw(s, now, sky); light(sky, S.place === 'garden' ? 'garden' : 'inside'); if (S.place === 'garden' && WX.wet > 0) rain(); if (after) after(); particles(dt);
   };
   S.time = () => T;
-  S.pigCanvas = (id, el, anim) => { const c = el.getContext('2d'), [row, n, fps] = ANIM[anim || 'idle'], f = Math.floor(T * fps) % n; c.imageSmoothingEnabled = false; c.clearRect(0, 0, 64, 64); c.drawImage(img[id], f * 64, row * 64, 64, 64, 0, 0, 64, 64); };
+  S.pigCanvas = (id, el, anim, hat) => { const c = el.getContext('2d'), [row, n, fps] = ANIM[anim || 'idle'], f = Math.floor(T * fps) % n; c.imageSmoothingEnabled = false; c.clearRect(0, 0, 64, 64); c.drawImage(img[id], f * 64, row * 64, 64, 64, 0, 0, 64, 64); if (hat && !/pop|sleep|front/.test(anim)) { const [h, dy] = HATS[id], a = A[h], b = headY(id, row, f); c.drawImage(img.atlas, a[0], a[1], a[2], a[3], Math.round(b[0] - a[2] / 2), b[1] - a[3] + 4 + dy, a[2], a[3]); } };
   S.img = img;
   window.SCENE = S;
 })();

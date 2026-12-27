@@ -28,7 +28,8 @@ for (const g in D.GUESTS) assert(D.DISHES[D.GUESTS[g].fav], 'favourite of ' + g)
 }
 { // cooking by hand: a perfect batch gives more, a missed one is a plain batch
   const P = D.PREP, cook = pts => { const s = C.newState(T0); C.cook(s, 'garden_salad', T0); const j = s.stations.board.jobs[0], d = j.dur; return { s, j, d, r: C.prepare(s, j, pts) }; };
-  assert.deepStrictEqual([.5, .5 + P.perfect / 2 - .001, .5 - P.good / 2 + .001, .5 + P.good / 2 + .001].map(x => C.prepPoints(x, .5)), [2, 2, 1, 0]);
+  assert.deepStrictEqual([.5, .5 + P.perfect / 2 - .001, .5 - P.good / 2 + .001, .5 + P.good / 2 + .001].map(x => C.prepPoints(x, .5, P.perfect)), [2, 2, 1, 0]);
+  { const q = C.newState(1e12), w = C.prepGold(q, 'garden_salad'); q.recipes.garden_salad = 5; assert(w === P.perfect && C.prepGold(q, 'garden_salad') > w && C.prepGold(q, 'garden_salad') < P.good, 'stars make the gold wider, never wider than the green'); }
   for (const [pts, r, n, k] of [[0, 'plain', 2, 1], [2, 'plain', 2, 1], [3, 'good', 2, P.faster], [5, 'perfect', 3, P.faster], [6, 'perfect', 3, P.faster]]) {
     const c = cook(pts); assert.strictEqual(c.r, r); assert.strictEqual(c.j.dur, c.d * k); assert.strictEqual(C.pending(c.s, 'garden_salad'), n);
     assert.strictEqual(C.prepare(c.s, c.j, 6), '', 'only once'); const l = C.load(JSON.parse(JSON.stringify(c.s)), T0);
@@ -121,6 +122,24 @@ for (const g in D.GUESTS) assert(D.DISHES[D.GUESTS[g].fav], 'favourite of ' + g)
   let p = C.price(s, 'garden_salad'); for (let n = 0; n < D.RECIPE.cost.length; n++) { const was = s.coins, cost = C.starCost(s, 'garden_salad'); assert(cost > 0 && C.perfect(s, 'garden_salad')); assert.strictEqual(s.coins, was - cost); assert(C.price(s, 'garden_salad') > p); p = C.price(s, 'garden_salad'); } assert(!C.perfect(s, 'garden_salad'), 'five at most');
   assert.strictEqual(copy(s, T0).recipes.garden_salad, 5); assert.deepStrictEqual(C.load({ recipes: { garden_salad: 99, nothing: 3 } }, T0).recipes, { garden_salad: 5 });
   s = C.newState(T0); s.stats.dish_garden_salad = 5; s.coins = C.starCost(s, 'garden_salad') - 1; assert(!C.perfect(s, 'garden_salad')); s.coins++; assert(C.perfect(s, 'garden_salad')); assert.strictEqual(s.coins, 0);
+  // rush hour: only from its level, only unlocked grades, everybody is counted, then a rest
+  { const R = D.RUSH, play = (grade, serve) => {
+      const q = C.newState(T0); q.level = 10; q.rush.grade = 5; q.tables.forEach(t => { t.open = true; }); assert(C.startRush(q, grade)); assert(!C.startRush(q, grade), 'one at a time'); let now = T0, end = null, c0 = 0;
+      for (let i = 0; i < 4000 && !end; i++) { now += 500; const ev = C.tick(q, now); end = ev.find(e => e.type === 'rush'); if (serve) q.tables.forEach((t, k) => { q.stock[t.dish] = 5; if (serve(q)) C.serve(q, k, []); }); }
+      assert(end && !q.rush.on, 'it ends'); assert.strictEqual(q.rush.at, now + (end.stars ? R.rest : R.again) * 1000); assert(!C.rushReady(q)); return [q, end];
+    };
+    const n = C.newState(T0); n.level = R.level - 1; assert(!C.startRush(n, 1), 'level'); n.level = 10; for (const g of [0, 2, -1, NaN, undefined, '9']) assert(!C.startRush(n, g), 'grade ' + g);
+    let [q, e] = play(5, () => true); assert(e.stars === 3 && e.ok === e.n && e.up && q.rush.grade === 6 && q.rush.best[5] === 3 && q.stats.rushStars === 3 && e.coins === C.rushPlan(q, 5).pay[2]);
+    const back = C.load(JSON.parse(JSON.stringify(q)), q.t); assert(back.rush.grade === 6 && back.rush.best[5] === 3 && back.rush.at === q.rush.at && !back.rush.on, 'saved');
+    [q, e] = play(5, null); assert(e.stars === 0 && e.coins === 0 && e.ok === 0 && q.rush.grade === 5 && !q.rush.best[5], 'nobody served'); [q, e] = play(2, () => true); assert(!e.up && q.rush.grade === 5, 'an old grade opens nothing');
+    for (let g = 1; g <= R.grades; g++) { const p = C.rushPlan(n, g); assert(p.every > 0 && p.patience > 5 && p.need[0] <= p.need[1] && p.need[1] <= p.need[2] && p.need[2] === p.n && p.pay[2] > p.pay[1]); }
+    for (const bad of [null, 5, 'x', { grade: 1e9, best: { 3: 99, x: 1 }, at: 1e15, on: { grade: 3 } }, { grade: NaN, best: [], at: -1 }]) { const z = C.load({ level: 9, rush: bad }, T0); assert(z.rush.grade >= 1 && z.rush.grade <= R.grades && z.rush.at <= T0 + R.rest * 1000 && !z.rush.on && Object.keys(z.rush.best).every(k => z.rush.best[k] <= 3 && k <= z.rush.grade)); }
+    const far = C.newState(T0); far.level = 9; assert(C.startRush(far, 1)); C.tick(far, T0 + 36e5); assert(far.rush.on, 'a locked phone pauses the rush'); far.rush.on = null; far.rush.at = T0 + 1e9; C.tick(far, T0 - 1e6); assert(far.rush.at <= T0 + R.rest * 1000, 'a clock that goes back does not lock it');
+  }
+  // a quick hand gets a bigger tip, a helper does not; levels after the last recipe add charm
+  { const q = C.newState(T0), t = () => { q.tables[0] = { open: true, phase: 'wait', e: 0, guest: 'pip', dish: 'garden_salad', left: 9, max: 10 }; q.stock.garden_salad = 1; return q.tables[0]; };
+    let a = t(); C.serve(q, 0, []); assert(a.quick); a = t(); C.serve(q, 0, [], true); assert(!a.quick); a = t(); a.left = 5; C.serve(q, 0, []); assert(!a.quick);
+    const c = C.charm(q); q.level = D.FAME.from; assert.strictEqual(C.charm(q), c); q.level += 3; assert.strictEqual(C.charm(q), c + 3 * D.FAME.charm); }
   // feasts
   s = C.newState(T0); s.coins = 1e9; assert(!C.feast(s), 'level'); s.level = D.FEAST.level; const charm = C.charm(s), f = C.feastCost(s); assert(C.feast(s)); assert(C.charm(s) > charm && C.feastCost(s) > f); assert.strictEqual(copy(s, T0).feasts, 1); s.coins = C.feastCost(s) - 1; assert(!C.feast(s));
   // rich and very high saves stay as they are; broken numbers become playable ones
