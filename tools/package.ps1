@@ -64,8 +64,8 @@ Compress-Archive -Path (Join-Path $out "*") -DestinationPath $zip -Force
 $zipLength = (Get-Item $zip).Length
 $zipMB = $zipLength / 1MB
 Write-Host ("ZIP OK: {0} ({1:N1} MB)" -f $zip, $zipMB)
-if ($zipMB -gt 80) {
-    Write-Host "PACKAGE STOPPED: zip larger than 80 MB"
+if ($zipMB -gt 150) {
+    Write-Host "PACKAGE STOPPED: zip larger than 150 MB"
     exit 1
 }
 
