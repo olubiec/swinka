@@ -8,7 +8,7 @@
   let api, layer, t = 0;
   // A helper that is already busy in the shown place is not drawn twice. The gardener is always one of these pigs, so it can be carried.
   const HOME = { ned: 'kitchen', james: 'bistro', glen: 'bistro', racuch: 'bistro' };
-  const working = (s, id) => !!s.staff[id] && HOME[id] === S.place;
+  const working = (s, id) => (!!s.staff[id] && HOME[id] === S.place) || (id === 'kuki' && !s.staff.ned && S.place === 'kitchen');
   const PLAN = [['walk', 0], ['walk', 0], ['walk', 0], ['idle', 3], ['eat', 3.5], ['happy', 1.6], ['pop', 1.2], ['sleep', 7]];
   const rnd = (a, b) => a + Math.random() * (b - a);
   const ground = () => S.H * S.k - S.bottom * S.k + 6;
@@ -47,7 +47,13 @@
     p.on = top || null; p.skip = false; p.vx = p.vy = 0; if (p.hard > G.hard) { p.act = 'front'; p.left = 1.8; } else { p.act = 'idle'; p.left = top ? rnd(...G.stay) : 1; } p.hard = 0; return true;
   }
   W.tick = (s, dt) => {
-    t += dt; const k = S.k, on = S.place === 'room' ? [] : C.team(s).filter(id => gardener(s, id) || s.walk[id] && !working(s, id) && !W.away.includes(id));
+    t += dt; const k = S.k, on = S.place === 'room' ? [] : C.team(s).filter(id => {
+      if (window.DESKTOP.strict(id)) {
+        if (window.DESKTOP.where(id) !== S.place) return false;
+        return gardener(s, id) || !working(s, id);
+      }
+      return gardener(s, id) || s.walk[id] && !working(s, id) && !W.away.includes(id);
+    });
     if (W.place !== S.place) { W.place = S.place; for (const id in list) { const p = list[id]; p.base = p.on = p.goalY = null; p.vx = p.vy = 0; if (p.y > 0) p.y = ground(); if (p.act === 'walk') p.act = 'idle'; } }
     for (const id of Object.keys(list)) if (!on.includes(id)) { list[id].el.remove(); delete list[id]; }
     for (const id of on) if (!list[id]) add(id);

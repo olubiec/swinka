@@ -2,8 +2,8 @@
 // In a browser or on a phone this file does nothing. Messages: docs/BRIDGE.md.
 (function () {
   'use strict';
-  const host = window.chrome && window.chrome.webview, B = { on: !!host, needs: null, poops: 0, roster: {} };
-  let api, asked = {}, ready = false;
+  const host = window.chrome && window.chrome.webview, B = { on: !!host, needs: null, poops: 0, roster: {}, updateInfo: null };
+  let api, asked = {}, ready = false, lastUpdSig = '';
   B.send = (type, data) => { if (host) host.postMessage(Object.assign({ type }, data)); };
   const post = B.send;
   B.start = a => {
@@ -15,11 +15,23 @@
     bar.onpointerdown = e => { drag = true; bar.setPointerCapture(e.pointerId); post('settings', { action: 'drag_start' }); };
     bar.onpointermove = () => { if (drag) post('settings', { action: 'drag_move' }); };
     bar.onpointerup = bar.onpointercancel = () => { drag = false; };
-    host.addEventListener('message', e => { const m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (m && m.type === 'state') state(m); else if (m && m.type === 'toast' && m.text) api.toast(m.text); });
+    host.addEventListener('message', e => {
+      const m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+      if (m && m.type === 'state') state(m);
+      else if (m && m.type === 'toast' && m.text) api.toast(m.text);
+      else if (m && m.type === 'pig_drop') {
+        const id = Object.keys(B.roster).find(k => B.roster[k] === m.pigId) || (window.DATA.STAFF[String(m.pigId || '').toLowerCase()] ? String(m.pigId).toLowerCase() : 'kuki');
+        const target = ['room', 'garden', 'kitchen', 'bistro'].includes(window.SCENE.place) ? window.SCENE.place : 'room';
+        B.assign(id, target);
+        if (target === 'room' && window.ROOMS) { window.ROOMS.id = id; window.ROOMS.enter(); }
+        api.toast(window.DATA.STAFF[id].name + ' moved to ' + (target === 'room' ? 'the room' : 'the ' + target) + '!', 'i_heart');
+      }
+    });
     window.WALKERS.onPet = () => post('pet');
   };
   function state(m) {
-    const s = api.s; if (!s) return; B.needs = m.needs; B.poops = m.poops || 0; B.update = m.update && m.update.available ? String(m.update.version || '').replace(/[^\w.-]/g, '') || '!' : ''; B.roster = {};
+    const s = api.s; if (!s) return; B.needs = m.needs; B.poops = m.poops || 0; B.updateInfo = m.update || null; B.update = m.update && m.update.available ? String(m.update.version || '').replace(/[^\w.-]/g, '') || '!' : ''; B.roster = {};
+    const updSig = JSON.stringify(m.update || null); if (updSig !== lastUpdSig) { lastUpdSig = updSig; if (ready && api.refresh) api.refresh(); }
     for (const p of m.roster || []) { const id = String(p.namedId || '').toLowerCase(); if (window.DATA.STAFF[id]) B.roster[id] = p.id; }
     if (m.needsNaming && !asked.name) { asked.name = 1; post('setname', { name: 'Cuy' }); }
     // One-time automatic migration from desktop save.json (roster, age, bond, clovers, level)
@@ -62,5 +74,15 @@
   }
   B.onScreen = id => window.WALKERS.away.includes(id);
   B.walk = (id, on) => { if (!B.roster[id]) return false; post('pigs.desktopPet', { pigId: B.roster[id], on }); return true; };
+  B.strict = id => B.on || !!(api && api.s && api.s.spot && api.s.spot[id]);
+  B.where = id => (B.on && B.onScreen(id)) ? 'desktop' : window.CORE.pigSpot(api.s, id);
+  B.assign = (id, place) => {
+    if (place === 'desktop') return B.on ? B.walk(id, true) : false;
+    if (B.on && B.onScreen(id)) B.walk(id, false);
+    const ok = window.CORE.setSpot(api.s, id, place);
+    if (ok && api.save) api.save();
+    if (ok && api.refresh) api.refresh();
+    return ok;
+  };
   window.DESKTOP = B;
 })();

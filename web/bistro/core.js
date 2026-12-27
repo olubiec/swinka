@@ -13,7 +13,7 @@
     plots: Array.from({ length: 12 }, (_, i) => ({ open: i < 3, crop: null, start: 0 })),
     stations: { board: { lv: 1, jobs: [] }, pot: { lv: 1, jobs: [] }, oven: { lv: 1, jobs: [] } },
     tables: Array.from({ length: 6 }, (_, i) => ({ open: i < 2, phase: 'empty', e: 0 })),
-    staff: {}, walk: { kuki: true }, bond: {}, timers: {}, spawn: 2, friends: {}, stats: {}, goal: 0, order: null, orderAt: 0, seen: 0, recipes: {}, feasts: 0, ordersMade: 0, rush: { grade: 1, best: {}, at: 0, on: null },
+    staff: {}, walk: { kuki: true }, spot: {}, bond: {}, timers: {}, spawn: 2, friends: {}, stats: {}, goal: 0, order: null, orderAt: 0, seen: 0, recipes: {}, feasts: 0, ordersMade: 0, rush: { grade: 1, best: {}, at: 0, on: null },
     owned: {}, decor: { wallpaper: 'wallpaper_cream', floor: 'floor_wood', table: 'table_wood', cushion: 'cushion_red', lights: 'none', hearth: 'bookshelf', corner: 'plant_fern', wall: 'picture_carrot', rug: 'rug_stripes', candle: 'candle_on', path: 'lantern_garden_on', yard: 'flowerbed_tulip' },
     dark: {}, // lamps that are switched off, by decoration group
     light: { time: 'auto', tone: 'warm', dim: 1, glow: 1, flicker: true },
@@ -48,6 +48,7 @@
     s.recipes = counts(raw.recipes, D.DISHES, D.RECIPE.cost.length); s.feasts = Math.floor(num(raw.feasts, 0, 200));
     if (isObj(raw.staff)) for (const k of keys(D.STAFF)) { const lv = Math.floor(num(raw.staff[k], 0, 3)); if (lv) s.staff[k] = lv; }
     if (isObj(raw.walk)) { s.walk = {}; for (const k of keys(raw.walk)) if (raw.walk[k] && C.team(s).includes(k)) s.walk[k] = true; }
+    if (isObj(raw.spot)) for (const k of keys(raw.spot)) if (D.STAFF[k] && ['room', 'garden', 'kitchen', 'bistro'].includes(raw.spot[k])) s.spot[k] = raw.spot[k];
     s.bond = counts(raw.bond, D.STAFF);
     if (isObj(raw.owned)) for (const g of keys(D.DECOR)) for (const id of keys(D.DECOR[g].items)) if (raw.owned[id]) s.owned[id] = 1;
     if (isObj(raw.dark)) for (const g of D.LAMP_SPOTS) if (raw.dark[g]) s.dark[g] = 1;
@@ -93,6 +94,8 @@
       ev && ev.push({ type: 'level', level: s.level, coins });
     }
   };
+  C.pigSpot = (s, id) => (s.spot && ['room', 'garden', 'kitchen', 'bistro'].includes(s.spot[id])) ? s.spot[id] : (id === 'kuki' ? (s.staff.kuki ? 'garden' : 'room') : id === 'ned' ? 'kitchen' : 'bistro');
+  C.setSpot = (s, id, place) => { if (!['room', 'garden', 'kitchen', 'bistro'].includes(place)) return false; s.spot = s.spot || {}; s.spot[id] = place; return true; };
   C.fame = s => Math.max(0, s.level - D.FAME.from) * D.FAME.charm;
   C.charm = s => { let n = s.feasts * D.FEAST.charm + C.fame(s); for (const g of keys(D.DECOR)) n += D.DECOR[g].items[s.decor[g]][2]; return n; };
   C.dishes = s => keys(D.DISHES).filter(k => D.DISHES[k].level <= s.level);

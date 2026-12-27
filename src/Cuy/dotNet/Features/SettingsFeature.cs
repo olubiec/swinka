@@ -34,10 +34,11 @@ namespace Cuy.Features
             }, null, TimeSpan.FromSeconds(15), TimeSpan.FromHours(4));
         }
 
-        private static async Task RunUpdateCheckAsync(bool clearCache, bool notifyToastIfAvailable)
+        private static async Task RunUpdateCheckAsync(bool clearCache, bool notifyToastIfAvailable, bool isManual = false)
         {
             try
             {
+                System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
                 if (clearCache)
                 {
                     Cuy.Core.Platform.UpdateChecker.ClearCache();
@@ -59,33 +60,52 @@ namespace Cuy.Features
                         _updatePopupDismissed = false;
                     }
                     HomeWindow.NotifyStateChanged();
-                    if (info.IsNewer && notifyToastIfAvailable)
+                    if (info.IsNewer)
                     {
-                        HomeWindow.PostToPage(new
+                        if (isManual)
                         {
-                            type = "update_available",
-                            version = _updateVersion,
-                            notes = _updateNotes
-                        });
-#if !DEBUG
-                        if (!string.IsNullOrEmpty(_updateDownloadUrl) && !_updateDownloading)
-                        {
-                            BrainController.Log($"[Settings] Auto-updating to {_updateVersion}...");
-                            StartAutoOrManualUpdate();
+                            HomeWindow.PostToPage(new { type = "toast", text = $"New version {_updateVersion} is available!" });
                         }
+                        if (notifyToastIfAvailable)
+                        {
+                            HomeWindow.PostToPage(new
+                            {
+                                type = "update_available",
+                                version = _updateVersion,
+                                notes = _updateNotes
+                            });
+#if !DEBUG
+                            if (!string.IsNullOrEmpty(_updateDownloadUrl) && !_updateDownloading)
+                            {
+                                BrainController.Log($"[Settings] Auto-updating to {_updateVersion}...");
+                                StartAutoOrManualUpdate();
+                            }
 #endif
+                        }
+                    }
+                    else if (isManual)
+                    {
+                        HomeWindow.PostToPage(new { type = "toast", text = $"You are on the latest version ({CurrentVersion})." });
                     }
                     return;
                 }
 
                 _updateAvailable = false;
-                _updateStatus = "up_to_date";
+                _updateStatus = "error";
+                if (isManual)
+                {
+                    HomeWindow.PostToPage(new { type = "toast", text = "Could not check for updates right now." });
+                }
             }
             catch (Exception ex)
             {
                 BrainController.Log("[Settings] Check update error: " + ex.Message);
                 _updateAvailable = false;
-                _updateStatus = "idle";
+                _updateStatus = "error";
+                if (isManual)
+                {
+                    HomeWindow.PostToPage(new { type = "toast", text = "Could not check for updates right now." });
+                }
             }
             finally
             {
@@ -105,6 +125,7 @@ namespace Cuy.Features
             {
                 try
                 {
+                    System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
                     if (string.IsNullOrEmpty(_updateDownloadUrl))
                     {
                         var info = await Cuy.Core.Platform.UpdateChecker
@@ -332,7 +353,7 @@ namespace Cuy.Features
 
                 _updateStatus = "checking";
                 HomeWindow.NotifyStateChanged();
-                Task.Run(() => RunUpdateCheckAsync(clearCache: true, notifyToastIfAvailable: false));
+                Task.Run(() => RunUpdateCheckAsync(clearCache: true, notifyToastIfAvailable: false, isManual: true));
                 return true;
             }
             if (type == "apply_update" || type == "settings_apply_update")

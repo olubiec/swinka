@@ -22,6 +22,7 @@ namespace Cuy.Platform
             }
 
             string zipPath = Path.Combine(tempDir, "update.zip");
+            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
 
             using (var client = new HttpClient())
             {

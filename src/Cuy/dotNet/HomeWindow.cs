@@ -121,6 +121,7 @@ namespace Cuy
                     "if(window.CanvasPig&&typeof window.CanvasPig.placePigAtClientPoint==='function')window.CanvasPig.placePigAtClientPoint({0},{1},{2});",
                     idJson, cx, cy);
                 _instance._webView.CoreWebView2.ExecuteScriptAsync(js);
+                PostToPage(new { type = "pig_drop", pigId = pigId ?? "", x = cx, y = cy });
             }
             catch (Exception ex)
             {

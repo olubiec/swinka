@@ -10,7 +10,7 @@
   const wall = () => Math.round(S.H * .37), deep = () => (S.H - S.bottom - 8 - wall()) / 100;
   const X = x => Math.round(x - cam), Y = d => Math.round(wall() + d * deep());
   const maxCam = () => R.width(L.room) - S.W, look = c => { cam = maxCam() <= 0 ? Math.round(maxCam() / 2) : clamp(c, 0, maxCam()); };
-  const away = () => window.DESKTOP.on && window.DESKTOP.onScreen(M.id);
+  const away = () => window.DESKTOP.strict(M.id) ? window.DESKTOP.where(M.id) !== 'room' : (window.DESKTOP.on && window.DESKTOP.onScreen(M.id));
   const isOff = i => F[i.id].use === 'music' ? !window.MUSIC.playing : i.l && F[i.id].light, name = (i, sky) => i.id === 'window' ? K.windowSpr(sky || S.sky(Date.now())) : isOff(i) ? i.id.replace(/_on$/, '') : i.id;
   const frames = i => isOff(i) ? 1 : F[i.id].n || 1;
   function rect(i) { const a = A[name(i)], w = a[2] / frames(i), h = a[3], b = R.body(L, i), y = F[i.id].kind === 'wall' ? Math.max(wall() - i.d, Math.min(98 / S.k + h, wall() - 12)) : Y(i.d) + 1 - b.z; return [X(i.x) - w / 2, y - h, w, h]; }
@@ -19,7 +19,7 @@
     const s = api.s; if (!C.team(s).includes(M.id)) M.id = 'kuki'; const room = C.room(s, M.id);
     if (!L || L.room !== room || L.id !== M.id) { L = R.live(s, M.id); sel = null; const p = L.pigs[0]; [p.x, p.d] = R.free(L, p.x, p.d); }
     look(R.width(room) / 2 - S.W / 2); barSig = '';
-    if (away()) api.toast(D.STAFF[M.id].name + ' is out for a walk on your screen', 'i_pig_head');
+    if (away()) { const w = window.DESKTOP.where(M.id); api.toast(D.STAFF[M.id].name + (w === 'desktop' ? ' is out on your screen' : ' is in the ' + w), 'i_pig_head'); }
   };
   M.leave = () => { M.edit = false; sel = null; ghost = null; if (press && press.pig) press.pig.held = false; if (press && press.item) R.body(L, press.item).held = false; press = null; };
   M.react = (id, a) => { const p = L && L.id === id && L.pigs.find(q => q.id === id); if (p && !p.held && !p.path) { p.act = a; p.left = 2; hearts(p); } };
@@ -98,7 +98,7 @@
   // ---- every frame ----
   M.tick = (s, dt) => {
     if (S.place !== 'room') return; if (!L || L.room !== s.rooms[M.id]) M.enter(); // a new or loaded game
-    L.out = window.DESKTOP.on ? window.WALKERS.away : [];
+    L.out = C.team(s).filter(id => window.DESKTOP.strict(id) ? window.DESKTOP.where(id) !== 'room' : window.WALKERS.away.includes(id));
     if (press && press.drag && (press.item || press.pig) && maxCam() > 0) { const e = press.at[0]; if (e < 24 || e > S.W - 24) { look(cam + (e < 24 ? -90 : 90) * dt); carry(); } }
     for (const p of L.pigs) if (p.spin > 0) { p.spin -= dt; if (Math.floor(p.spin * 9) !== Math.floor((p.spin + dt) * 9)) p.dir = -p.dir; }
     const ev = R.step(s, L, dt, away()), out = [], snd = api.snd;
@@ -231,7 +231,7 @@
     if (S.place !== 'room' || !L) return; const c = C.cosy(s, M.id), n = D.STAFF[M.id].name;
     $('#plate').innerHTML = `${n}'s room <span>${api.stars(c.lv)}</span><small>${c.next ? c.n + '/' + c.next : c.n}</small>`; $('#plate').hidden = M.edit;
     const sig = M.sig(s); if (sig === barSig) return; barSig = sig; const box = $('#roombar'), x = box.scrollLeft, flipped = M.edit !== wasEdit; wasEdit = M.edit; const o = M.edit && L.room.items.find(i => i.u === sel);
-    if (!M.edit) box.innerHTML = Object.keys(D.STAFF).map(id => C.team(s).includes(id) ? `<button data-r="go:${id}" class="${id === M.id ? 'on' : ''} ${s.wish[id] && id !== M.id ? 'dot' : ''}" aria-label="Room of ${D.STAFF[id].name}">${api.pigEl(id, 'front')}<span>${D.STAFF[id].name}</span></button>` : `<button class="off" data-r="no:${id}" aria-label="${D.STAFF[id].name} has not moved in yet">${api.ic(C.atDoor(s) === id ? 'i_heart' : 'i_padlock', 1.5)}<span>${D.STAFF[id].name}</span>${D.ARRIVALS[id] && C.waitFor(s, id, Date.now()) ? `<small>${C.countdown(C.waitFor(s, id, Date.now())).split(' ')[0]}</small>` : ''}</button>`).join('') + `<button data-r="edit" class="go">${api.ic('i_brush', 2)}<span>Decorate</span></button>`;
+    if (!M.edit) box.innerHTML = Object.keys(D.STAFF).map(id => C.team(s).includes(id) ? `<button data-r="go:${id}" class="${id === M.id ? 'on' : ''} ${s.wish[id] && id !== M.id ? 'dot' : ''}" aria-label="Room of ${D.STAFF[id].name}">${api.pigEl(id, 'front')}<span>${D.STAFF[id].name}</span></button>` : `<button class="off" data-r="no:${id}" aria-label="${D.STAFF[id].name} has not moved in yet">${api.ic(C.atDoor(s) === id ? 'i_heart' : 'i_padlock', 1.5)}<span>${D.STAFF[id].name}</span>${D.ARRIVALS[id] && C.waitFor(s, id, Date.now()) ? `<small>${C.countdown(C.waitFor(s, id, Date.now())).split(' ')[0]}</small>` : ''}</button>`).join('') + (away() ? `<button data-r="bring" class="go">${api.ic('i_heart', 1.5)}<span>Bring</span></button>` : '') + `<button data-r="edit" class="go">${api.ic('i_brush', 2)}<span>Decorate</span></button>`;
     else box.innerHTML = `<button data-r="done" class="done">${api.ic('i_check', 2)}<span>Done</span></button>` + (o ? `<button class="tool" data-r="turn">${api.ic('i_replay', 1.5)}<span>Turn</span></button><button class="tool" data-r="away">${api.ic('i_basket', 1.5)}<span>Put away</span></button>` + (F[o.id].own ? '' : `<button class="tool" data-r="sell">${api.ic('i_clover', 1.5)}<span>Sell +${C.sellPrice(o.id)}</span></button>`) : `<button class="go" style="margin:0" data-r="shop">${api.ic('i_shop', 1.5)}<span>Shop</span></button>` + (Object.keys(s.box).map(f => `<button class="item" data-r="put:${f}" aria-label="Place ${F[f].name}">${fit(f)}<sup>${s.box[f]}</sup></button>`).join('') || '<p>Drag things to move them. Tap one for more.</p>'));
     box.scrollLeft = flipped ? 0 : x; box.querySelectorAll('canvas.pig').forEach(q => S.pigCanvas(q.dataset.pig, q, 'front'));
   };
@@ -239,6 +239,7 @@
     const b = e.target.closest('[data-r]'); if (!b) return; const s = api.s, [a, v] = b.dataset.r.split(':'); api.snd.unlock(); api.snd.play('pop', .2);
     if (a === 'go') { if (v === M.id) return api.visit(v); M.id = v; M.enter(); }
     if (a === 'no') api.arrivals();
+    if (a === 'bring') { window.DESKTOP.assign(M.id, 'room'); api.toast(D.STAFF[M.id].name + ' came to the room', 'i_heart'); M.enter(); }
     if (a === 'edit') edit(true); if (a === 'done') edit(false); if (a === 'shop') api.shop(); if (a === 'put') M.put(v);
     const o = L.room.items.find(i => i.u === sel); if (!o) return;
     if (a === 'turn') { o.f = o.f ? 0 : 1; api.save(); }
