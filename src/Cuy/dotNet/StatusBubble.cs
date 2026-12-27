@@ -33,7 +33,7 @@ namespace Cuy
         private const int WS_EX_TOOLWINDOW = 0x00000080;
         private const int WS_EX_TOPMOST = 0x00000008;
 
-        // Palette from assets/ui/ui_tokens.css & web/home/style.css
+        // Palette from assets/ui/ui_tokens.css
         private static readonly Color ColTransparentKey = Color.FromArgb(255, 0, 255); // Magenta
         private static readonly Color ColBubbleBg = Color.FromArgb(251, 240, 217);     // --ui-linen-3 (#fbf0d9)
         private static readonly Color ColSeparator = Color.FromArgb(183, 157, 120);    // --ui-linen-0 (#b79d78)
@@ -140,7 +140,6 @@ namespace Cuy
                 _fontCollection = new PrivateFontCollection();
                 string[] relativeFolders = new string[]
                 {
-                    Path.Combine("web", "home", "fonts"),
                     Path.Combine("assets", "fonts")
                 };
                 string[] fontFiles = new string[]

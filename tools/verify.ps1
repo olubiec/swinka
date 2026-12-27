@@ -2,7 +2,7 @@
 # Examples:
 #   tools/verify.ps1 -Tests PlaceUnlockTests,ComfortTests
 #   tools/verify.ps1 -Tests FarmEngineTests -Build
-#   tools/verify.ps1 -Js web/home/app.js,web/home/bridge.js -Smoke
+#   tools/verify.ps1 -Js web/bistro/game.js,web/bistro/core.js -Smoke
 #   tools/verify.ps1 -Full            # all Core tests + app build (end of a stage)
 param(
     [string[]]$Tests = @(),

@@ -73,9 +73,7 @@ namespace Cuy
             Check("named pig sheets", CheckNamedPigSheets);
             Check("pigs.json", CheckPigsJson);
             Check("music", CheckMusic);
-            Check("coloring", CheckColoring);
-            Check("features", CheckFeatures);
-            Check("games", CheckGames);
+            Check("bistro page", CheckBistro);
             Check("icon indexes", CheckIconIndexes);
             Check("stage sheets", CheckStageSheets);
             Check("breed sheets", CheckBreedSheets);
@@ -602,72 +600,17 @@ namespace Cuy
             }
         }
 
-        private static void CheckColoring()
+        private static void CheckBistro()
         {
-            string idxPath = Path.Combine(_assets, "coloring", "index.json");
-            if (!File.Exists(idxPath)) throw new Exception("coloring index.json missing");
-            var root = JObject.Parse(File.ReadAllText(idxPath));
-            var packs = root["packs"] as JArray;
-            if (packs == null) throw new Exception("no packs array");
-            foreach (var p in packs)
+            string dir = Path.Combine(Path.GetFullPath(Path.Combine(_assets, "..")), "web", "bistro");
+            string index = Path.Combine(dir, "index.html");
+            if (!File.Exists(index)) throw new Exception("web/bistro/index.html missing");
+            // every local script, style and image that the page names must be there
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(
+                File.ReadAllText(index), "(?:src|href)=\"([^\":#]+)\""))
             {
-                string packId = (string)p["id"];
-                int count = (int)p["count"];
-                string packFile = Path.Combine(_assets, "coloring", packId + ".json");
-                if (!File.Exists(packFile)) throw new Exception("missing pack file: " + packId + ".json");
-                var packRoot = JObject.Parse(File.ReadAllText(packFile));
-                var pictures = packRoot["pictures"] as JArray;
-                if (pictures == null || pictures.Count != count)
-                    throw new Exception("picture count mismatch in pack " + packId);
-                foreach (var pic in pictures)
-                {
-                    int w = (int)pic["w"];
-                    int h = (int)pic["h"];
-                    string cells = (string)pic["cells"];
-                    if (cells == null || cells.Length != w * h)
-                        throw new Exception("cells length mismatch in picture " + (string)pic["id"]);
-                }
-            }
-        }
-
-        private static void CheckFeatures()
-        {
-            string rootDir = Path.GetFullPath(Path.Combine(_assets, ".."));
-            string featuresDir = Path.Combine(rootDir, "web", "home", "features");
-            if (!Directory.Exists(featuresDir)) return;
-            string idxFile = Path.Combine(featuresDir, "index.json");
-            if (!File.Exists(idxFile)) throw new Exception("features/index.json missing");
-            var ids = JArray.Parse(File.ReadAllText(idxFile)).Select(t => (string)t).ToList();
-            // Folders without feature.js (e.g. music, the player module) are not Home features and are not listed in index.json.
-            var dirs = Directory.GetDirectories(featuresDir)
-                .Where(d => File.Exists(Path.Combine(d, "feature.js")))
-                .Select(Path.GetFileName).ToList();
-            foreach (var id in ids)
-            {
-                if (!dirs.Contains(id))
-                    throw new Exception("missing feature.js in " + id);
-            }
-            if (ids.Count != dirs.Count || ids.Except(dirs).Any())
-                throw new Exception("feature ids mismatch between index.json and directories");
-        }
-
-        private static void CheckGames()
-        {
-            string rootDir = Path.GetFullPath(Path.Combine(_assets, ".."));
-            string gamesJson = Path.Combine(rootDir, "web", "home", "minigames", "games.json");
-            if (!File.Exists(gamesJson)) return;
-            var arr = JArray.Parse(File.ReadAllText(gamesJson));
-            var fileList = arr.Select(t => (string)t).ToList();
-            string[] required = { "cuy-quest.js", "veggie-rain.js", "veggie-memory.js" };
-            foreach (var req in required)
-            {
-                if (!fileList.Contains(req))
-                    throw new Exception("games.json does not list required minigame: " + req);
-            }
-            foreach (var f in fileList)
-            {
-                string fullPath = Path.Combine(rootDir, "web", "home", "minigames", f);
-                if (!File.Exists(fullPath)) throw new Exception("missing minigame file: " + f);
+                string file = Path.Combine(dir, m.Groups[1].Value.Replace('/', Path.DirectorySeparatorChar));
+                if (!File.Exists(file)) throw new Exception("web/bistro file missing: " + m.Groups[1].Value);
             }
         }
 

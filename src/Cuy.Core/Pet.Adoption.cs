@@ -142,6 +142,29 @@ namespace Cuy.Core
             return AdoptGroup(groupId, null, Clock.UtcNow);
         }
 
+        /// <summary>
+        /// A pig joined the bistro team. The bistro decides when (Kuki, then Ned, James, Glen, Racuch) and has already
+        /// taken the clovers, so there is no waiting time and no cost here.
+        /// </summary>
+        public AdoptResult AdoptFromBistro(string pigId, Random rng, DateTime nowUtc)
+        {
+            var def = (NamedPigs ?? NamedPigCatalog.Current)?.Find(pigId);
+            if (def == null) return AdoptResult.UnknownPig;
+
+            foreach (var p in State.Roster ?? new List<PigProfile>())
+            {
+                if (p != null && (string.Equals(p.NamedId, def.Id, StringComparison.OrdinalIgnoreCase) ||
+                                  string.Equals(p.Id, def.Id, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return AdoptResult.AlreadyAdopted;
+                }
+            }
+
+            if (CountLivingRoster(nowUtc) >= MaxRoster) return AdoptResult.RosterFull;
+
+            return ApplyAdoption(def, memorial: false, free: true, rng: rng, nowUtc: nowUtc);
+        }
+
         public bool SetMemorial(string pigId, bool on)
         {
             if (string.IsNullOrEmpty(pigId) || State.Roster == null)

@@ -1,4 +1,4 @@
-# Ręczna lista kontrolna – Windows (S5 / D7)
+# Ręczna lista kontrolna – Windows
 
 Zakres: to, czego CI (`.github/workflows/windows.yml`) nie sprawdza: uruchomienie okna, DPI, ikony, instalację i długi bieg.
 CI tylko buduje `Cuy.sln` (Release) i uruchamia testy Core; nie uruchamia aplikacji.
@@ -13,7 +13,7 @@ Wersja, data, tester i wynik każdego punktu wpisać w kolumnie „Wynik” (PAS
 | 3 | DPI 100 % | Tekst i przyciski czytelne, bez obcięć, bez poziomego przewijania strony | |
 | 4 | DPI 125 % | Jak w punkcie 3 | |
 | 5 | DPI 150 % | Jak w punkcie 3 | |
-| 6 | DPI 200 % | Jak w punkcie 3; przyciski rynku i dekoracji nie są za małe (znany problem 19 px, S1/K6) | |
+| 6 | DPI 200 % | Jak w punkcie 3 | |
 | 7 | Ikona aplikacji (pasek zadań, Eksplorator, Alt+Tab) | Widoczna ikona z `src/Cuy/cuy.ico`, nie domyślna ikona WinForms | |
 | 8 | Ikona w zasobniku (tray) | Ikona z `src/Cuy/cuy.ico`, menu działa, zamknięcie z zasobnika kończy proces | |
 | 9 | Instalacja (instalator lub kopia do folderu użytkownika) | Program startuje z nowej ścieżki, skróty działają | |
@@ -26,10 +26,7 @@ Wersja, data, tester i wynik każdego punktu wpisać w kolumnie „Wynik” (PAS
 
 ## Soak (punkt 15)
 
-Uruchomić `tools/qa/soak.js` z `SOAK_SECONDS=1800` w WebView (zgodnie z D7). Podczas przebiegu zapisać:
-- godzinę startu i końca,
-- pamięć procesu `Cuy.exe` na starcie, po 15 min i na końcu (menedżer zadań),
-- liczbę wpisów `ERROR` / `Exception` w `%LocalAppData%\Cuy\logs\cuy.log` przed i po przebiegu.
+Zostawić okno bistro otwarte na 30 minut ze świnką na pulpicie. Zapisać pamięć procesu `Cuy.exe` na początku i na końcu oraz liczbę wpisów `ERROR` / `Exception` w `%LocalAppData%\Cuy\logs\cuy.log`.
 
 ## Podpis
 

@@ -1,7 +1,7 @@
 {
   "name": "cuy-qa",
   "private": true,
-  "description": "Headless checks of the Home page (web/home) for CI and agents.",
+  "description": "Headless checks of the game page (web/bistro) for CI.",
   "scripts": {
     "smoke": "node web-smoke.js"
   },

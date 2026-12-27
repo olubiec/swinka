@@ -7,7 +7,7 @@ namespace Cuy.Core.Music
 {
     // Tolerant readers for the music save fields. A value of the wrong type is replaced by the
     // default (empty), and entries of the wrong type are dropped. They never throw, so a bad field
-    // cannot make the whole save unreadable. Mirrors web/home/features/music/contract.js.
+    // cannot make the whole save unreadable.
 
     /// <summary>records: JSON object of positive integer counts. Other entries are dropped.</summary>
     public sealed class RecordCountsConverter : JsonConverter<Dictionary<string, int>>

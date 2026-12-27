@@ -20,7 +20,7 @@ namespace Cuy
     /// - Transparent rounded corners and a desktop shadow (DWM composition),
     /// - Not on the taskbar (ShowInTaskbar = false),
     /// - Positioned automatically next to the system tray,
-    /// - Content served from the local web/home folder at https://cuy.home/ and assets/ at https://cuy.assets/,
+    /// - Content served from the local web/bistro folder at https://cuy.home/ and assets/ at https://cuy.assets/,
     /// - C# <-> JS bridge with Cuy.Core as the single source of truth.
     /// </summary>
     public partial class HomeWindow : Form
@@ -574,15 +574,15 @@ namespace Cuy
         {
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
 
-            // 1. Check the web/home folder next to the executable
-            string p1 = Path.Combine(baseDir, "web", "home");
+            // 1. Check the web/bistro folder next to the executable
+            string p1 = Path.Combine(baseDir, "web", "bistro");
             if (Directory.Exists(p1)) return Path.GetFullPath(p1);
 
             // 2. Search up the folder tree (repository / solution)
             DirectoryInfo dir = new DirectoryInfo(baseDir);
             while (dir != null)
             {
-                string candidate = Path.Combine(dir.FullName, "web", "home");
+                string candidate = Path.Combine(dir.FullName, "web", "bistro");
                 if (Directory.Exists(candidate))
                 {
                     return Path.GetFullPath(candidate);
@@ -591,7 +591,7 @@ namespace Cuy
             }
 
             // 3. Check the current working directory
-            string p4 = Path.GetFullPath(Path.Combine("web", "home"));
+            string p4 = Path.GetFullPath(Path.Combine("web", "bistro"));
             if (Directory.Exists(p4)) return Path.GetFullPath(p4);
 
             return p1;
@@ -781,33 +781,7 @@ namespace Cuy
                     { "weather", BuildWeatherPayload(state.Weather) }
                 };
 
-                if (state.Weather != null
-                    && state.Weather.Consent
-                    && state.Weather.Latitude.HasValue
-                    && state.Weather.Longitude.HasValue
-                    && !_weatherFetchInFlight
-                    && (_lastWeatherResult == null || (DateTime.UtcNow - _lastAutoWeatherCheckUtc) >= WeatherService.MinRefreshInterval))
-                {
-                    _ = RefreshWeatherAsync(force: false);
-                }
-
                 Cuy.Features.HomeFeatures.AddAllState(payload, brain);
-
-                List<string> featureDirs = new List<string>();
-                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-                string featuresPath = Path.Combine(baseDir, "web", "home", "features");
-                if (Directory.Exists(featuresPath))
-                {
-                    foreach (var dir in Directory.GetDirectories(featuresPath))
-                    {
-                        if (File.Exists(Path.Combine(dir, "feature.js")))
-                        {
-                            featureDirs.Add(Path.GetFileName(dir));
-                        }
-                    }
-                    featureDirs.Sort();
-                }
-                payload["features"] = featureDirs;
 
                 string json = JsonConvert.SerializeObject(payload);
                 _webView.CoreWebView2.PostWebMessageAsJson(json);

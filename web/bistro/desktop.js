@@ -19,7 +19,7 @@
     window.WALKERS.onPet = () => post('pet');
   };
   function state(m) {
-    const s = api.s; if (!s) return; B.needs = m.needs; B.poops = m.poops || 0; B.roster = {};
+    const s = api.s; if (!s) return; B.needs = m.needs; B.poops = m.poops || 0; B.update = m.update && m.update.available ? String(m.update.version || '').replace(/[^\w.-]/g, '') || '!' : ''; B.roster = {};
     for (const p of m.roster || []) { const id = String(p.namedId || '').toLowerCase(); if (window.DATA.STAFF[id]) B.roster[id] = p.id; }
     if (m.needsNaming && !asked.name) { asked.name = 1; post('setname', { name: 'Cuy' }); }
     // the app and the bistro share one team: whoever joined in one place is welcome in the other

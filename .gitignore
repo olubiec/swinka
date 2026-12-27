@@ -16,3 +16,4 @@ __pycache__/
 *.orig
 *.bak
 *.rej
+tools/qa/out/

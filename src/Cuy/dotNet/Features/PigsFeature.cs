@@ -12,7 +12,6 @@ namespace Cuy.Features
     public class PigsFeature : HomeFeatureBase
     {
         private static readonly string[] DefaultNames = { "Piko", "Milo", "Luna", "Koko", "Buba", "Zuzu" };
-        private bool _offerNotified;
 
         public override string Id { get { return "pigs"; } }
 
@@ -45,32 +44,6 @@ namespace Cuy.Features
                 count++;
             }
             return count;
-        }
-
-        public override void Tick(TimeSpan gameElapsed, BrainController brain)
-        {
-            var pet = brain?.Pet;
-            if (pet != null)
-            {
-                var nowUtc = pet.Clock != null ? pet.Clock.UtcNow : DateTime.UtcNow;
-                pet.CheckOffers(nowUtc);
-
-                var gs = pet.State;
-                if (gs != null && !_offerNotified && !AdoptionGate.IsOpen(gs) && AdoptionGate.IsOfferAvailable(gs, nowUtc))
-                {
-                    _offerNotified = true;
-                    try
-                    {
-                        var petForm = FormPet.ActivePet ?? (FormPet.AllPets.Count > 0 ? FormPet.AllPets[0] : null);
-                        petForm?.ShowStatusMessage("Two pigs are waiting for adoption!");
-                        HomeWindow.PostToPage(new { type = "adoption_available" });
-                    }
-                    catch (Exception ex)
-                    {
-                        BrainController.Log("[WARN] PigsFeature.Tick notify: " + ex.Message);
-                    }
-                }
-            }
         }
 
         public override void AddState(IDictionary<string, object> state, BrainController brain)

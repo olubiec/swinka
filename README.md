@@ -1,71 +1,47 @@
-# Cuy
+# Cuy's Veggie Bistro
 
-<!-- HANDOFF_BANNER_START -->
-> [!IMPORTANT]
-> ### 🔄 Status projektu (od `v1.0.0` do `2026-11-22`)
-> **Zaktualizowano:** 2026-11-22 (czas lokalny)
-> 
-> - **Wykonano od `v1.0.0` (`0add9b6`, 477 commitów na `main` + drzewo robocze):**
->   - **W11–W33, P1–P47, F1, F2, F2-FIX (`F2F-1`..`F2F-6`, `F2-FIX2`..`F2-FIX5`):** wdrożone i zmergowane na `main` (tagi do `v2.6.166`, poza odłożonymi punktami i `PK-23b`).
->   - **Fala 3 i Fala 4 + poprawki `PK-FX1` / `F5-*`:** zaimplementowane w drzewie roboczym (niezacommitowane).
-> - **Aktualna weryfikacja (2026-11-22):**
->   - **Release build + `--selftest`:** **PASS** (0 błędów, 0 ostrzeżeń).
->   - **Testy `Cuy.Core.Tests`:** **1410 PASS / 21 FAIL / 6 SKIP** (łącznie 1437).
->   - **QA / Playwright:** `data-check`, `economy-sim --check`, `plan-audit`, `home-behavior-check`, `hotspots-check`, `check-icons`, `maze-test` **PASS**; `check-assets` **FAIL** (duplikat `cosy_nook.png`), `check-css-vars` (18 błędów), `web-smoke.js` i `ux-p76`/`p77` **FAIL**.
-> - **Gotowość do wydania:** **NO-GO** — do naprawy 21 testów Core, stabilizacja `web/home` w Playwright, commit zmian i ręczne bramki Windows.
-<!-- HANDOFF_BANNER_END -->
+A cosy pixel game about guinea pigs who run a vegetable restaurant. You grow vegetables, cook, serve guests, decorate and fill in crystal pictures.
+It runs on a phone, in a browser and as a small Windows app where the pigs also walk around on the desktop. A gift, without ads, payments or tracking.
 
-<!-- STATUS_DASHBOARD_START -->
-> [!NOTE]
-> ### 📱 STATUS NA ŻYWO
-> **Ostatni przegląd:** 2026-11-22
->
-> | Wskaźnik | Wartość | Status |
-> | :--- | :--- | :---: |
-> | 🌊 **Fale na `main`** | **W11–W33, P1–P47, F1, F2, F2-FIX** | ✅ Zmergowane (477 commitów od `v1.0.0`) |
-> | 🛠️ **Drzewo robocze** | **Fala 3 + Fala 4 + `PK-FX1` / `F5-*`** | 🟡 Niezacommitowane |
-> | 🏗️ **Build Release + `--selftest`** | **0 błędów, 0 ostrzeżeń** | ✅ PASS |
-> | 🧪 **Testy `Cuy.Core.Tests`** | **1410 PASS / 21 FAIL / 6 SKIP** (1437) | 🔴 Wymaga napraw |
-> | 🌐 **Playwright & Zasoby** | `web-smoke` FAIL, `check-assets` FAIL, `data-check` PASS | 🔴 Wymaga napraw |
->
-> 📄 [Szczegółowy raport stanu](docs/PROJECT_STATE.md) • 📋 [Lista pozostałych zadań](TODO.md) • 🧾 [Checkpoint](STAN_PROJEKTU.md)
-<!-- STATUS_DASHBOARD_END -->
+## Play
 
-A pixel art guinea pig for the Windows desktop. It walks on the taskbar and on windows, has needs like a Pou-style pet, and grows up at the pace of a real guinea pig. A gift project, built with AI agents.
-
----
-
-## 🚀 Pobierz & Instalacja / Download & Auto-Update
-
-### 📥 Szybka instalacja (Windows):
-1. **Pobierz najnowszą wersję**: Przejdź do sekcji [GitHub Releases](https://github.com/olubiec/swinka/releases) i pobierz `Cuy_v1.zip` lub skorzystaj z instalatora w folderze [`installer/`](installer/).
-2. **Uruchomienie**:
-   - Możesz uruchomić plik [`installer/Cuy-Installer.cmd`](installer/Cuy-Installer.cmd), który automatycznie zainstaluje grę w `%LocalAppData%\Programs\Cuy` i utworzy skrót na Pulpicie.
-   - Lub po prostu wypakuj `Cuy_v1.zip` i uruchom `Cuy.exe` bezpośrednio (wersja portable).
-
-### 🔄 Automatyczne aktualizacje przez internet (Auto-Updater):
-- **Automatyczne wykrywanie:** Po połączeniu z internetem Cuy automatycznie sprawdza nowe wersje w repozytorium GitHub (`olubiec/swinka`) co 4 godziny oraz na żądanie w zakładce **Settings**.
-- **Instalacja 1-kliknięciem:** Gdy pojawi się nowa wersja, w panelu **Settings -> Game Updates** wyświetli się plakietka **`NEW`**. Kliknięcie **Update & Restart** pobiera aktualizację w tle, podmienia pliki i ponownie uruchamia grę.
-- **Bezpieczeństwo zapisu:** Wszystkie stany gry, imię świnki, postępy, zdjęcia w albumie oraz zebrane koniczynki są bezpiecznie przechowywane w `%AppData%\Cuy\` i **nigdy nie są kasowane** przy aktualizacjach.
-
----
-
-| What | Where |
+| Where | How |
 | --- | --- |
-| Concept, waves and status | `docs/CONCEPT.md`, `docs/PLAN.md` |
-| Rules for AI agents (Antigravity, Jules) | `AGENTS.md`, `docs/JULES_LOOP.md` |
-| Tasks: active and completed tasks | `tasks/`, `tasks/done/` |
-| Home message and state contracts | `docs/contracts.md` |
-| Architecture and system design | `ARCHITECTURE.md` |
-| Art (sprites for all 5 stages, icons), sounds, music and data | `assets/` |
-| Desktop app (C#, .NET Framework 4.8, based on eSheep, MIT) | `src/Cuy/` |
-| Game logic (.NET Standard 2.0) and tests (.NET 9) | `src/Cuy.Core/`, `tests/Cuy.Core.Tests/` |
-| Home window, feature modules and minigames (HTML/JS) | `web/home/` |
-| Installer & Auto-Update tools | `installer/` |
-| Build, packaging and QA automation tools | `tools/` |
-| Licences | `THIRD_PARTY_NOTICES.md`, `assets/LICENSES/` |
+| Phone or browser | Put the folder `web/bistro` on any web server and open it. On a phone choose "Add to Home Screen". |
+| Windows | Download `Cuy_v1.zip` or the installer from [Releases](https://github.com/olubiec/swinka/releases), run `Cuy.exe`, double-click the pig. |
 
-Build and test: `powershell -ExecutionPolicy Bypass -File tools/build.ps1`. Manual release checklist: `TESTING.md`.
+The game on the phone and the game on Windows have separate saves. Settings > "Move the game to another phone" makes a code that carries the bistro over.
+
+## The pigs
+
+They join one after another: **Kuki** (garden), then **Ned**, Kuki's best friend (kitchen), then **James** (till), **Glen** (tables) and **Racuch**.
+Everybody in the team can go for a walk on the screen: tap to pet, drag to carry. On Windows they walk on the taskbar and on windows.
+
+## What is where
+
+| Folder | What |
+| --- | --- |
+| `web/bistro/` | The whole game: plain JavaScript, no build step. Start with its `README.md` |
+| `src/Cuy/` | The Windows app: the walking pig, the tray icon and the window that shows the bistro (C#, .NET Framework 4.8) |
+| `src/Cuy.Core/` | Rules of the desktop pig: needs, age, saves (C#, .NET Standard 2.0) |
+| `tests/Cuy.Core.Tests/` | Tests of `Cuy.Core` |
+| `assets/` | Pixel art, sounds, music, fonts, numbers (`assets/data`) and licences |
+| `tools/` | `build.ps1`, `package.ps1`, art generators (`art/`), browser tests (`qa/`) |
+| `docs/` | Concept, messages between page and app, breeds, animations, photos of the real pigs |
+| `installer/` | Windows installer |
+
+More detail: [ARCHITECTURE.md](ARCHITECTURE.md). The old game (rooms, farm, market, minigames) and its plans were removed on 27.12.2026; they are in the git history at commit `bb58af7`.
+
+## Build and test
+
+```
+powershell -ExecutionPolicy Bypass -File tools/build.ps1      # Windows app + Core tests
+node tools/qa/bistro-test.js                                  # rules, a simulated 90-minute game
+npm --prefix tools/qa ci && node tools/qa/web-smoke.js        # plays the game in a phone-sized browser
+node tools/qa/paths-test.js                                   # the page inside the Windows app
+```
+
+Before a release go through [TESTING.md](TESTING.md).
 
 ## Windows warns me when I start Cuy (SmartScreen, Smart App Control)
 
@@ -81,11 +57,5 @@ through Azure Artifact Signing (formerly Trusted Signing), which accepts individ
 
 ## WebView2 runtime
 
-The Home window and the minigames run in Microsoft Edge WebView2. Windows 11 includes the runtime and most Windows 10 PCs have it. If it is missing, Cuy tells you and the
+The bistro window runs in Microsoft Edge WebView2. Windows 11 includes the runtime and most Windows 10 PCs have it. If it is missing, Cuy tells you and the
 download page is https://developer.microsoft.com/microsoft-edge/webview2/ (choose "Evergreen").
-
-## Weather data (Dane pogodowe)
-
-The optional weather reactions use the free Open-Meteo API and its geocoding (GeoNames). Weather data by [Open-Meteo.com](https://open-meteo.com/), licensed
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the link is shown next to the weather in Settings. The free API may be used for non-commercial purposes
-only: Cuy is a free gift and must not be sold or monetised while it uses it. Only the city name and its coordinates are sent. See `THIRD_PARTY_NOTICES.md`.

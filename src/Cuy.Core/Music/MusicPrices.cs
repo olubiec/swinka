@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Cuy.Core.Music
 {
     // Music prices in clovers (A6, decision D3). C# is the source of truth for purchases (MusicShop).
-    // web/home/features/music/prices.js shows the same numbers; tools/qa/music-economy-test.js checks they match.
+    // Prices of the old record shop; kept because old saves can hold records.
     // Decision D5e (docs/ECONOMY_AUDIT.md): common 50, rare 150, unique 150 (no source before, priced at rare), portable 200.
     public static class MusicPrices
     {
