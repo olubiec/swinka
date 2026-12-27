@@ -35,7 +35,7 @@
     g.fillStyle = on ? '#47281c' : '#8a6d55'; g.font = '30px "Jersey 20",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 24, 26); return c;
   }
 
-  const head = (t, extra) => `<div class="top"><button class="sq" data-a="back" aria-label="Back">${api.ic('i_back_arrow', 1.6)}</button><h2>${t}</h2>${extra || '<span style="width:44px"></span>'}</div>`;
+  const head = (t, extra) => `<div class="top"><button class="sq" data-a="back" aria-label="Back">${api.ic('i_back_arrow', 2)}</button><h2>${t}</h2>${extra || '<span style="width:44px"></span>'}</div>`;
   X.open = a => { api = a; gallery(); };
 
   function gallery() {
@@ -58,7 +58,7 @@
     const left = p.pal.map(() => 0), total = p.pal.map(() => 0); cells.forEach((c, i) => { total[c]++; if (!done[i]) left[c]++; });
     let col = Math.max(0, left.findIndex(n => n > 0)), streak = 0, dirty = true, alive = true;
     const TOOLS = [['one', '1 x 1'], ['three', '3 x 3'], ['fill', 'Fill'], ['hand', 'Move']];
-    box.innerHTML = head(p.name, `<button class="sq" data-a="find" aria-label="Find an empty cell">${api.ic('i_sparkle', 1.6)}</button>`) +
+    box.innerHTML = head(p.name, `<button class="sq" data-a="find" aria-label="Find an empty cell">${api.ic('i_sparkle', 2)}</button>`) +
       `<div class="paper"><canvas></canvas></div><div class="tools"><div class="row">${TOOLS.map(t => `<button class="btn plain" data-tool="${t[0]}">${t[1]}</button>`).join('')}<button class="btn plain" data-a="fit">Whole</button><button class="btn gold" data-a="hang" hidden>Hang it</button></div><div class="pal">${p.pal.map((c, i) => `<button data-c="${i}" style="--c:${c};color:${lum(rgb(c)) > 140 ? '#3a1d17' : '#fff'}" aria-label="Colour ${i + 1}">${i + 1}<em><i></i></em></button>`).join('')}</div></div>`;
     const paper = box.querySelector('.paper'), cv = paper.firstChild, g = cv.getContext('2d'), palBox = box.querySelector('.pal'), dpr = Math.min(3, window.devicePixelRatio || 1);
     const gems = p.pal.map(gem), slots = p.pal.map((c, i) => slot(c, i + 1)), slotsOn = p.pal.map((c, i) => slot(c, i + 1, true)), light = p.pal.map(c => { const l = lum(rgb(c)); return `rgb(${Math.round(214 + l * .15)},${Math.round(210 + l * .15)},${Math.round(202 + l * .15)})`; });

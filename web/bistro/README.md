@@ -25,6 +25,8 @@ The whole game, for phone, browser and the Windows app. No build step: open `ind
 
 New crystal picture: draw it in `tools/art/crystals/drawings.js`, then run `node tools/art/crystals/build.js preview.png` and look at the preview.
 
+Interface icon: a 14x14 grid of letters in `tools/art/ui_icons.py` (`python3 tools/art/ui_icons.py preview.png` shows all), then run `python3 tools/art/bistro_art.py`. Show icons at 1, 1.5, 2 or 3 times their size, so the pixels stay even.
+
 When a pig arrives: `D.ARRIVALS` in `data.js`, in real days since the game was started. The order is the order of `D.STAFF`.
 
 New furniture: draw it in `tools/art/rooms_art.py`, run `python3 tools/art/bistro_art.py`, add one line to `furniture.js`.

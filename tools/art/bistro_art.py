@@ -491,7 +491,19 @@ def clean_grass(im):
             im.putpixel((x, y), src.getpixel((x + PATH_X[1] - PATH_X[0] + 3, y)))
 
 
+def calm(im):
+    """The loud orange of the shared icon sheet is not in the palette of the bistro."""
+    im = im.copy()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = im.getpixel((x, y))
+            if a and r > 215 and g < 125 and b < 80:
+                im.putpixel((x, y), ImageColor.getrgb(R1) + (255,))
+    return im
+
+
 def pack():
+    import ui_icons
     h = 'assets/world/house/'
     g = 'assets/world/garden/'
     ext = {n: h + n + '.png' for n in ('armchair bookshelf plant_cactus plant_fern plant_flowers plant_pot plant_trailing hanging_planter rug_heart rug_round_pink rug_stripes '
@@ -525,11 +537,9 @@ def pack():
     sprites['crop_blueberry_0'] = sprites['crop_carrot_0']
     ic = Image.open('assets/icons/icons_16.png').convert('RGBA')
     ids = json.load(open('assets/icons/icons.json'))['icons']
-    for n in ('bell_pepper cucumber parsley carrot kale romaine_lettuce zucchini cherry_tomato blueberry onion chocolate clover heart heart_empty star x_star_empty gear padlock check '
-              'x_close album_book gamepad palette shop place_garden place_house stall gift sparkle sound_on sound_off m_games order_scroll x_bell x_timer pig_head paint brush undo '
-              'x_help trophy cap_coin basket replay back_arrow upgrade_arrow lamp coming x_plus x_star flame seedling sapling x_music_off music_note play pause x_next x_prev x_shuffle x_repeat calendar weather_cloudy weather_rain').split():
-        if n in ids:
-            sprites['i_' + n] = ic.crop((ids[n] * 16, 0, ids[n] * 16 + 16, 16))
+    for n in 'cucumber parsley romaine_lettuce zucchini cherry_tomato blueberry onion basket'.split():
+        sprites['i_' + n] = calm(ic.crop((ids[n] * 16, 0, ids[n] * 16 + 16, 16)))
+    ui_icons.build()
     W = 512
     x = y = rh = 0
     pos = {}

@@ -3,7 +3,7 @@
   'use strict';
   const D = window.DATA, C = window.CORE, S = window.SCENE, X = {}; let api;
   const quit = () => { const b = api.full(false); api.save(); return b; };
-  const head = t => `<div class="top"><button class="sq" data-a="back" aria-label="Back">${api.ic('i_back_arrow', 1.6)}</button><h2>${t}</h2><b id="mTime" style="color:#fbf0d9;min-width:44px;text-align:center;font-size:19px"></b></div>`;
+  const head = t => `<div class="top"><button class="sq" data-a="back" aria-label="Back">${api.ic('i_back_arrow', 2)}</button><h2>${t}</h2><b id="mTime" style="color:#fbf0d9;min-width:44px;text-align:center;font-size:19px"></b></div>`;
   function result(game, score, line, again) {
     const r = C.miniReward(api.s, game, score, api.dayKey()), o = document.createElement('div'); api.save(); api.snd.note([523, 659, 784]);
     o.className = 'over'; o.innerHTML = `<h2>${line}</h2><p>Score ${score}${r.best ? ', your best so far' : ''}</p><div class="big">${api.ic('i_clover', 2)} +${r.coins}</div>${r.full ? '' : '<p>Full rewards return tomorrow</p>'}<div class="row" style="width:240px"><button class="btn plain" data-a="back">Back</button><button class="btn gold" data-a="again">Again</button></div>`;
@@ -47,7 +47,7 @@
     box.onclick = e => {
       if (e.target.closest('[data-a=back]')) { box.onclick = null; return quit(); }
       const b = e.target.closest('.mem button'); if (!b || busy || b.classList.contains('up') || b.classList.contains('ok')) return; api.snd.unlock();
-      const i = +b.dataset.i; b.classList.add('up'); b.innerHTML = api.ic('dish_' + cards[i], 2.25); b.setAttribute('aria-label', D.DISHES[cards[i]].name); api.snd.play('pop', .3); up.push(i); if (up.length < 2) return;
+      const i = +b.dataset.i; b.classList.add('up'); b.innerHTML = api.ic('dish_' + cards[i], 2); b.setAttribute('aria-label', D.DISHES[cards[i]].name); api.snd.play('pop', .3); up.push(i); if (up.length < 2) return;
       count.textContent = ++tries; const [p, q] = up; up = [];
       if (cards[p] === cards[q]) { for (const n of [p, q]) { el[n].classList.remove('up'); el[n].classList.add('ok'); } api.snd.note([659, 880]); if (++found === 8) setTimeout(() => { if (box.querySelector('.mem')) result('memory', Math.max(8, 44 - tries), `All pairs in ${tries} tries`, memory); }, 500); }
       else { busy = true; setTimeout(() => { for (const n of [p, q]) { el[n].classList.remove('up'); el[n].innerHTML = back; el[n].setAttribute('aria-label', 'Card ' + (n + 1)); } busy = false; }, 750); }
