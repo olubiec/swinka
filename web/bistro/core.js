@@ -5,7 +5,8 @@
   const keys = Object.keys;
   const C = { rnd: Math.random };
 
-  C.newState = now => ({
+  C.newState = now => { const s = fresh(now); C.newRooms(s); return s; };
+  const fresh = now => ({
     v: 1, t: now, coins: 30, xp: 0, level: 1,
     veg: { carrot: 2, romaine_lettuce: 2 }, stock: {},
     plots: Array.from({ length: 12 }, (_, i) => ({ open: i < 3, crop: null, start: 0 })),
@@ -24,7 +25,7 @@
   C.load = (raw, now) => {
     const s = C.newState(now);
     if (!isObj(raw)) return s;
-    s.t = num(raw.t, now); s.coins = Math.floor(num(raw.coins, 30)); s.xp = num(raw.xp, 0);
+    s.t = num(raw.t, now, 1e14); s.coins = Math.floor(num(raw.coins, 30)); s.xp = num(raw.xp, 0);
     s.level = Math.max(1, Math.floor(num(raw.level, 1, 99)));
     s.veg = counts(raw.veg, D.CROPS, D.VEG_CAP); s.stock = counts(raw.stock, D.DISHES, D.STOCK_CAP);
     s.stats = counts(raw.stats); s.friends = counts(raw.friends, D.GUESTS);
@@ -32,12 +33,12 @@
     s.plots.forEach((p, i) => {
       const r = raw.plots && raw.plots[i]; if (!isObj(r)) return;
       p.open = p.open || !!r.open;
-      if (p.open && D.CROPS[r.crop]) { p.crop = r.crop; p.start = Math.min(num(r.start, now), now); }
+      if (p.open && D.CROPS[r.crop]) { p.crop = r.crop; p.start = Math.min(num(r.start, now, 1e14), now); }
     });
     for (const k of keys(s.stations)) {
       const r = isObj(raw.stations) && raw.stations[k]; if (!isObj(r)) continue;
       const st = s.stations[k]; st.lv = Math.max(1, Math.floor(num(r.lv, 1, 5)));
-      if (Array.isArray(r.jobs)) st.jobs = r.jobs.filter(j => isObj(j) && D.DISHES[j.dish] && D.DISHES[j.dish].at === k).slice(0, C.slots(s, k)).map(j => ({ dish: j.dish, start: Math.min(num(j.start, now), now), dur: num(j.dur, 5, 600) }));
+      if (Array.isArray(r.jobs)) st.jobs = r.jobs.filter(j => isObj(j) && D.DISHES[j.dish] && D.DISHES[j.dish].at === k).slice(0, C.slots(s, k)).map(j => ({ dish: j.dish, start: Math.min(num(j.start, now, 1e14), now), dur: num(j.dur, 5, 600) }));
     }
     s.tables.forEach((t, i) => { if (raw.tables && raw.tables[i] && raw.tables[i].open) t.open = true; });
     if (isObj(raw.staff)) for (const k of keys(D.STAFF)) { const lv = Math.floor(num(raw.staff[k], 0, 3)); if (lv) s.staff[k] = lv; }
@@ -47,6 +48,8 @@
     if (isObj(raw.decor)) for (const g of keys(D.DECOR)) { const it = D.DECOR[g].items[raw.decor[g]]; if (it && (!it[1] || s.owned[raw.decor[g]])) s.decor[g] = raw.decor[g]; }
     if (isObj(raw.order) && isObj(raw.order.need) && keys(raw.order.need).every(k => D.DISHES[k])) s.order = { need: counts(raw.order.need, D.DISHES, D.STOCK_CAP), coins: num(raw.order.coins, 50), who: D.GUESTS[raw.order.who] ? raw.order.who : 'olive' };
     if (isObj(raw.art)) for (const k of keys(raw.art)) if (isObj(raw.art[k])) { const a = raw.art[k], b = typeof a.b === 'string' && a.b.length < 4000 ? a.b : ''; if (a.done || b) s.art[k] = { b: a.done ? '' : b, n: num(a.n, 0), done: !!a.done }; }
+    C.loadRooms(s, raw);
+    if (!isObj(raw.rooms)) { let n = s.goal; s.goal = D.GOALS.findIndex(g => !g.room && n-- === 0); if (s.goal < 0) s.goal = D.GOALS.length; } // saves from before the rooms had fewer goals
     s.framed = typeof raw.framed === 'string' ? raw.framed : null;
     if (isObj(raw.mini)) s.mini = { day: String(raw.mini.day || ''), n: num(raw.mini.n, 0), best: counts(raw.mini.best) };
     if (D.CROPS[raw.seed] && D.CROPS[raw.seed].level <= s.level) s.seed = raw.seed;
@@ -142,11 +145,12 @@
     for (let i = 0; i < list.length; i++) { r -= w[i]; if (r <= 0) return list[i]; }
     return list[0];
   };
-  C.patience = s => (D.PATIENCE + C.charm(s)) * (1 + (s.staff.racuch ? D.STAFF.racuch.host[s.staff.racuch - 1] : 0));
-  C.spawnEvery = s => D.SPAWN / (1 + C.charm(s) / 80 + (s.staff.racuch ? D.STAFF.racuch.host[s.staff.racuch - 1] : 0));
+  const host = s => s.staff.racuch ? D.STAFF.racuch.host[s.staff.racuch - 1] * C.boost(s, 'racuch') : 0;
+  C.patience = s => (D.PATIENCE + C.charm(s)) * (1 + host(s));
+  C.spawnEvery = s => D.SPAWN / (1 + C.charm(s) / 80 + host(s));
   C.pay = (s, t) => {
     const d = D.DISHES[t.dish], fav = D.GUESTS[t.guest].fav === t.dish;
-    const tip = C.charm(s) / 100 + (s.staff.james ? D.STAFF.james.tip[s.staff.james - 1] : 0) + C.hearts(s, t.guest) * 0.04 + (fav ? 0.5 : 0);
+    const tip = C.charm(s) / 100 + (s.staff.james ? D.STAFF.james.tip[s.staff.james - 1] * C.boost(s, 'james') : 0) + C.hearts(s, t.guest) * 0.04 + (fav ? 0.5 : 0);
     return Math.round(d.price * (1 + tip));
   };
   C.serve = (s, i, ev) => {
@@ -169,11 +173,12 @@
   C.canHire = (s, id) => { const p = D.STAFF[id], lv = s.staff[id] || 0; return !!p && lv < 3 && s.level >= p.level && (lv > 0 || C.nextPig(s) === id); };
   C.WALKERS = 2;
   C.setWalk = (s, id, on) => { if (!C.team(s).includes(id)) return false; if (!on) { delete s.walk[id]; return true; } if (keys(s.walk).length >= C.WALKERS && !s.walk[id]) return false; s.walk[id] = true; return true; };
-  C.feedPig = (s, id, veg) => { if (!C.team(s).includes(id) || !(s.veg[veg] > 0)) return false; s.veg[veg]--; s.bond[id] = (s.bond[id] || 0) + 2; stat(s, 'fed'); return true; };
+  C.feedPig = (s, id, veg, ev) => { if (!C.team(s).includes(id) || !(s.veg[veg] > 0)) return false; s.veg[veg]--; C.addBond(s, id, 2, ev); stat(s, 'fed'); C.grant(s, id, 'snack', veg, ev); return true; };
+  C.petPig = (s, id, ev) => { C.addBond(s, id, 1, ev); stat(s, 'petted'); C.grant(s, id, 'pet', '', ev); };
   C.hire = (s, id) => {
     const p = D.STAFF[id], lv = s.staff[id] || 0;
     if (!C.canHire(s, id) || s.coins < p.cost[lv]) return false;
-    s.coins -= p.cost[lv]; s.staff[id] = lv + 1; if (!lv) stat(s, 'hired'); return true;
+    s.coins -= p.cost[lv]; s.staff[id] = lv + 1; if (!lv) stat(s, 'hired'); C.room(s, id); return true;
   };
   C.decorate = (s, group, id) => {
     const it = D.DECOR[group] && D.DECOR[group].items[id];
@@ -263,9 +268,11 @@
     for (const id of keys(work)) {
       const lv = s.staff[id]; if (!lv) continue;
       s.timers[id] = (s.timers[id] || 0) + dt;
-      if (s.timers[id] >= D.STAFF[id].every[lv - 1]) { s.timers[id] = 0; const e = work[id](s, now, ev); if (e) ev.push(e); }
+      if (s.timers[id] >= D.STAFF[id].every[lv - 1] / C.boost(s, id)) // a cosy room makes the pig quicker
+        { s.timers[id] = 0; const e = work[id](s, now, ev); if (e) ev.push(e); }
     }
     if (!s.order && s.level >= 3) C.makeOrder(s);
+    C.stepRooms(s, dt);
   };
   C.offline = (s, sec) => {
     const h = Math.min(sec / 3600, D.OFFLINE_MAX_H), n = keys(s.staff).length;
@@ -283,6 +290,6 @@
     let left = sec; while (left > 1e-6) { const dt = Math.min(0.5, left); C.step(s, dt, now, ev); left -= dt; }
     return ev;
   };
-  if (typeof module !== 'undefined') module.exports = C;
   root.CORE = C;
+  if (typeof module !== 'undefined') { module.exports = C; require('./rooms.js'); }
 })(typeof window !== 'undefined' ? window : globalThis);

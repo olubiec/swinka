@@ -6,7 +6,7 @@ Code, texts in the game, logs and commits are in **English**. Overview: `README.
 
 | What | Command |
 | --- | --- |
-| Rules of the bistro | `node tools/qa/bistro-test.js` |
+| Rules of the bistro | `node tools/qa/bistro-test.js`, rooms: `node tools/qa/rooms-test.js` |
 | Bistro in a browser | `node tools/qa/web-smoke.js [screenshot folder]` (first `npm --prefix tools/qa ci`) |
 | Bistro inside the Windows app (simulated) | `node tools/qa/paths-test.js` |
 | Core tests | `dotnet test tests/Cuy.Core.Tests/Cuy.Core.Tests.csproj -c Release` (.NET 9 SDK) |

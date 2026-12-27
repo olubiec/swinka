@@ -8,6 +8,7 @@ import json
 import math
 import os
 import random
+import sys
 from PIL import Image, ImageDraw
 
 OUT = 'web/bistro/assets'
@@ -468,11 +469,13 @@ def pack():
     g = 'assets/world/garden/'
     ext = {n: h + n + '.png' for n in ('armchair bookshelf plant_cactus plant_fern plant_flowers plant_pot plant_trailing hanging_planter rug_heart rug_round_pink rug_stripes '
            'rug_fringed wall_clock lace_curtain curtains_dots window_sun_day window_sun_evening window_sun_morning window_sun_night picture_carrot picture_pig picture_sunset mirror_wavy '
-           'sofa_cosy lamp_floor_on lamp_star_on fireplace_on fairy_lights_on candle_on lamp_mushroom_on player_jukebox_on player_gramophone_on lantern_paper_on trim_baseboard').split()}
+           'sofa_cosy lamp_floor_on lamp_star_on fireplace_on fairy_lights_on candle_on lamp_mushroom_on player_jukebox_on player_gramophone_on lantern_paper_on trim_baseboard lamp_arc_on lamp_lava_on lamp_salt_on '
+                                       'lamp_floor lamp_mushroom lamp_star lamp_arc lamp_lava lamp_salt fireplace candle lantern_paper').split()}
     ext.update({n: g + n + '.png' for n in 'arch_rose bird_bath bush_berry flowerbed_daisy flowerbed_tulip lantern_garden_on pond_small tree_small watering_can grass_tuft_1 grass_tuft_2 path_stone hay_basket'.split()})
     ext.update({n: 'assets/world/farm/' + n + '.png' for n in 'plot_empty plot_watered scarecrow wheelbarrow signpost barn_hay'.split()})
     t = 'assets/world/tiles/'
-    for n in ('floor_wood floor_wood_light floor_tiles_checker floor_stone floor_carpet_red floor_playroom_2 floor_pig_james wallpaper_cream wallpaper_lilac wallpaper_mint wallpaper_night wallpaper_peach wallpaper_sky wall_bedroom_4').split():
+    for n in ('floor_wood floor_wood_light floor_tiles_checker floor_stone floor_carpet_red floor_playroom_2 floor_pig_james wallpaper_cream wallpaper_lilac wallpaper_mint wallpaper_night wallpaper_peach wallpaper_sky wall_bedroom_4 wall_bedroom_1 wall_bedroom_3 wall_playroom_3 wall_pig_kuki wall_pig_ned wall_pig_james wall_pig_glen wall_pig_racuch '
+              'floor_pig_glen floor_playroom_1 floor_playroom_4 floor_fleece floor_grass').split():
         if os.path.exists(t + n + '.png'):
             ext[n] = t + n + '.png'
         else:
@@ -518,7 +521,9 @@ def pack():
 
 
 if __name__ == '__main__':
+    sys.modules['bistro_art'] = sys.modules['__main__']      # rooms_art shares this module's sprite list
+    import rooms_art
     station_board(); station_pot(False); station_pot(True); station_oven(False); station_oven(True); chimney(); display_case()
     table('table_wood', W3, W4, W1); table('table_cream', CR3, R2, CR1); table('table_mint', G4, CR3, G2)
     cushion('cushion_red', R1, R2, R0); cushion('cushion_green', G2, G3, G1); cushion('cushion_blue', B2, B3, B1)
-    bed('bed', '#6f4328', '#85522f', '#56331f'); door(); wall_things(); hats(); dishes(); pigs(); pack(); icons()
+    bed('bed', '#6f4328', '#85522f', '#56331f'); door(); wall_things(); hats(); dishes(); rooms_art.draw(); pigs(); pack(); icons()

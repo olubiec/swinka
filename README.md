@@ -37,6 +37,7 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md). The old game (rooms, farm, mark
 ```
 powershell -ExecutionPolicy Bypass -File tools/build.ps1      # Windows app + Core tests
 node tools/qa/bistro-test.js                                  # rules, a simulated 90-minute game
+node tools/qa/rooms-test.js                                   # rooms: furniture, physics, pigs
 npm --prefix tools/qa ci && node tools/qa/web-smoke.js        # plays the game in a phone-sized browser
 node tools/qa/paths-test.js                                   # the page inside the Windows app
 ```

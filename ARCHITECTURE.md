@@ -145,6 +145,6 @@ All tunable parameters reside in `assets/data/*.json` and follow the `EconomyCon
 ## 8. Tests
 
 - `dotnet test tests/Cuy.Core.Tests`: rules of the desktop pig.
-- `tools/qa/bistro-test.js` (rules of the bistro), `web-smoke.js` (plays it), `paths-test.js` (inside the app), `audio-edge-test.js` (sound). CI calls the first one through `econ-gate.js`.
+- `tools/qa/bistro-test.js` (rules of the bistro), `rooms-test.js` (the pigs' rooms), `web-smoke.js` (plays it), `paths-test.js` (inside the app), `audio-edge-test.js` (sound). CI calls the first one through `econ-gate.js`.
 - `Cuy.exe --selftest`: checks the files of a built app.
 - `Cuy.Core` still holds the rules of the old rooms, farm and market. The window no longer uses them; they stay so that old saves load.

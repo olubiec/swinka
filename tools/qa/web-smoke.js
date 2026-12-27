@@ -48,6 +48,35 @@ setTimeout(() => { console.error('timeout'); process.exit(1); }, 170000).unref()
     await q.waitForTimeout(6000); if (OUT) await q.screenshot({ path: path.join(OUT, 'catch.png') }); await q.waitForSelector('.over', { timeout: 70000 }); if (OUT) await q.screenshot({ path: path.join(OUT, 'catch-end.png') });
     await q.tap('.over [data-a=back]'); await q.waitForTimeout(100); assert(!(await q.isVisible('#full')), 'back to the bistro'); await q.context().close();
   })(); caught.catch(() => {});
+  // the rooms run on their own page: pet, throw, wish, buy, move, put away, wallpaper, pan
+  const rooms = (async () => {
+    const q = await mk(390, 844), pic = async n => { if (OUT) await q.screenshot({ path: path.join(OUT, 'room-' + n + '.png') }); }, e = (f, a) => q.evaluate(f, a), nap = ms => q.waitForTimeout(ms);
+    await q.goto(url); await q.waitForSelector('#sheet:not([hidden])'); await q.tap('#sheet .close'); await q.tap('[data-p=room]'); await nap(300); await pic('start');
+    const cd = await q.context().newCDPSession(q), t = (type, pts) => cd.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    const drag = async (a, b, n = 6) => { await t('touchStart', [{ x: a[0], y: a[1] }]); for (let i = 1; i <= n; i++) await t('touchMove', [{ x: a[0] + (b[0] - a[0]) * i / n, y: a[1] + (b[1] - a[1]) * i / n }]); await t('touchEnd', []); };
+    const at = id => e(id => { const L = SCENE.places.room.layout(), k = SCENE.k, i = L.items.filter(i => i.id === id).pop(), p = L.pigs.find(p => p.id === id); return p ? [p.x * k, (p.y - 14) * k] : i && [(i.r[0] + i.r[2] / 2) * k, (i.r[1] + i.r[3] / 2) * k]; }, id);
+    const hold = () => e(() => { const p = ROOMS.live.pigs[0]; Object.assign(p, { path: null, then: null, chase: null, on: null, hidden: false, act: 'idle', left: 99, x: 120, d: 92 }); ROOMS.live.guests = 999; });
+    await q.tap('[data-r="no:ned"]'); assert.equal(await e(() => ROOMS.id), 'kuki', 'Ned has no room yet');
+    await hold(); await nap(60); const bond = await e(() => GAME.s.bond.kuki || 0); await q.touchscreen.tap(...await at('kuki')); await nap(60); assert(await e(() => GAME.s.bond.kuki) > bond && await e(() => GAME.s.stats.petted) === 1, 'petting in the room');
+    await hold(); await nap(60); const [kx, ky] = await at('kuki'); await t('touchStart', [{ x: kx, y: ky }]); for (let i = 1; i < 6; i++) await t('touchMove', [{ x: kx + i * 8, y: ky - i * 50 }]); await nap(80); assert((await at('kuki'))[1] < ky - 180, 'the pig is carried'); await pic('carried'); await t('touchEnd', []); await nap(1200); assert(await e(() => { const p = ROOMS.live.pigs[0]; return !p.held && p.z < 60; }), 'the pig lands');
+    await hold(); await e(() => { GAME.s.wish.kuki = { k: 'play', v: '' }; }); const b0 = await at('ball'), c0 = await e(() => GAME.s.coins); await drag(b0, [b0[0] + 110, b0[1] - 60], 4); await nap(250); assert(Math.hypot((await at('ball'))[0] - b0[0], (await at('ball'))[1] - b0[1]) > 30, 'the ball flies');
+    await e(() => { ROOMS.live.pigs[0].left = 0; }); await q.waitForFunction(() => !GAME.s.wish.kuki, null, { timeout: 25000 }); assert(await e(() => GAME.s.coins) > c0, 'playing was the wish');
+    await e(() => { GAME.s.wish.kuki = { k: 'snack', v: 'carrot' }; GAME.s.veg.carrot = 5; }); await hold(); await nap(80); const w = await e(() => SCENE.places.room.layout().wish.map(v => v * SCENE.k)); await q.touchscreen.tap(w[0], w[1] - 26); await nap(60); assert.equal(await e(() => GAME.s.veg.carrot), 4, 'the bubble gives the snack');
+    // the shop and the decorating mode
+    await e(() => { GAME.s.level = 10; GAME.s.coins = 9999; for (const i in DATA.STAFF) CORE.hire(GAME.s, i); }); await nap(60); await q.tap('[data-r=edit]'); await q.tap('[data-r=shop]');
+    for (const c of await q.$$eval('[data-act^=roomTab]', l => l.map(x => x.dataset.act))) { await q.tap(`[data-act="${c}"]`); await nap(60); await pic('shop-' + c.split(':')[1]); }
+    await q.tap('[data-act=grow]'); await q.tap('[data-act="roomTab:wallpaper"]'); await q.tap('[data-act="skin:wallpaper_mint"]'); assert.equal(await e(() => GAME.s.rooms.kuki.wallpaper), 'wallpaper_mint'); await q.tap('[data-act="roomTab:table"]'); await q.tap('[data-act="furn:dresser"]');
+    assert(await e(() => ROOMS.edit && !document.querySelector('#sheet:not([hidden])')), 'decorating after buying'); await pic('falling'); await nap(1300);
+    await q.tap('[data-r=turn]'); assert.equal(await e(() => GAME.s.rooms.kuki.items.find(i => i.id === 'dresser').f), 1); const d0 = await at('dresser'), x0 = await e(() => GAME.s.rooms.kuki.items.find(i => i.id === 'dresser').x);
+    await drag(d0, [d0[0] - 70, d0[1] + 90]); await nap(900); assert(await e(() => GAME.s.rooms.kuki.items.find(i => i.id === 'dresser').x) < x0 - 10, 'the dresser moved'); await pic('edit');
+    const n0 = await e(() => GAME.s.rooms.kuki.items.length); await q.tap('[data-r=away]'); await nap(60); assert.equal(await e(() => GAME.s.rooms.kuki.items.length), n0 - 1); await q.tap('[data-r="put:dresser"]'); await nap(60); assert.equal(await e(() => GAME.s.rooms.kuki.items.length), n0, 'and back from the storage'); await q.tap('[data-r=sell]'); await nap(60); assert.equal(await e(() => GAME.s.rooms.kuki.items.length), n0 - 1); await q.tap('[data-r=done]');
+    const door = await at('window'); await drag([200, 250], [60, 250]); await nap(100); assert(Math.abs((await at('window'))[0] - door[0]) > 60, 'a wide room can be panned');
+    await e(() => { SCENE.dayStart = Date.now() - .76 * DATA.DAY_SECONDS * 1000; }); for (const id of ['ned', 'james', 'glen', 'racuch']) { await q.tap(`[data-r="go:${id}"]`); await nap(400); await pic(id); }
+    await q.tap('[data-r="go:racuch"]'); await nap(100); await pic('sheet'); assert(await q.isVisible('[data-act="visit:racuch"]')); await q.tap('#sheet .close');
+    await e(() => { ROOMS.live.guests = 0; }); await nap(2500); assert(await e(() => ROOMS.live.pigs.length) === 2, 'a friend visits'); await pic('guest');
+    const was = await e(() => { GAME.save(); return JSON.stringify(GAME.s.rooms.kuki); }); await q.reload(); await nap(900); assert.equal(await e(() => { const r = GAME.s.rooms.kuki; return r.items.length + r.wallpaper + r.size; }), (r => r.items.length + r.wallpaper + r.size)(JSON.parse(was)), 'rooms are saved');
+    await q.tap('[data-p=room]'); await q.tap('[data-p=garden]'); assert(await q.isVisible('#seeds') && !(await q.isVisible('#roombar')) && !(await q.isVisible('#plate'))); await q.context().close();
+  })(); rooms.catch(() => {});
   // a developed bistro, all screens
   await ev(() => {
     const s = GAME.s, t = Date.now(); s.level = 15; s.coins = 54321; s.goal = 14;
@@ -106,8 +135,8 @@ setTimeout(() => { console.error('timeout'); process.exit(1); }, 170000).unref()
   // other screens
   for (const [w, h] of [[320, 568], [360, 640], [430, 932], [820, 1180], [1280, 800]]) {
     const q = await mk(w, h); await q.goto(url); await q.waitForSelector('#sheet:not([hidden])'); await q.click('#sheet .close');
-    for (const pl of ['garden', 'kitchen', 'bistro']) { await q.click(`[data-p=${pl}]`); await q.waitForTimeout(300); if (OUT) await q.screenshot({ path: path.join(OUT, `z-${w}-${pl}.png`) }); }
+    for (const pl of ['garden', 'kitchen', 'bistro', 'room']) { await q.click(`[data-p=${pl}]`); await q.waitForTimeout(300); if (OUT) await q.screenshot({ path: path.join(OUT, `z-${w}-${pl}.png`) }); }
     assert(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits ' + w); await q.context().close();
   }
-  await caught; assert.deepEqual(errs, [], 'no errors in the console'); console.log('PASS'); await b.close(); srv.close();
+  await caught; await rooms; assert.deepEqual(errs, [], 'no errors in the console'); console.log('PASS'); await b.close(); srv.close();
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

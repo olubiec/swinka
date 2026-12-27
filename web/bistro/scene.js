@@ -67,7 +67,7 @@
 
   // ---- particles ----
   S.burst = (x, y, kind, n) => { for (let i = 0; i < (n || 8); i++) S.fx.push({ x, y, vx: (Math.random() - .5) * 50, vy: -20 - Math.random() * 45, life: .7 + Math.random() * .5, t: 0, kind }); };
-  const COL = { spark: ['#f6e2a0', '#fbf0d9', '#e9c871'], dirt: ['#6f4328', '#97a569', '#9b6238'], heart: ['#d9594a', '#f2b5a0'], coin: ['#ffd166', '#f6e2a0'] };
+  const COL = { spark: ['#f6e2a0', '#fbf0d9', '#e9c871'], dirt: ['#6f4328', '#97a569', '#9b6238'], heart: ['#d9594a', '#f2b5a0'], coin: ['#ffd166', '#f6e2a0'], dust: ['#efdcb8', '#d9c096'], drop: ['#cfe3e4', '#8fb0b5', '#fbf0d9'] };
   function particles(dt) {
     S.fx = S.fx.filter(p => (p.t += dt) < p.life);
     for (const p of S.fx) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 90 * dt; const c = COL[p.kind]; g.fillStyle = c[Math.floor(p.x * 7) % c.length] || c[0]; const x = Math.round(p.x), y = Math.round(p.y); if (p.kind === 'heart') { g.fillRect(x - 2, y - 1, 2, 2); g.fillRect(x + 1, y - 1, 2, 2); g.fillRect(x - 2, y, 5, 2); g.fillRect(x - 1, y + 2, 3, 1); g.fillRect(x, y + 3, 1, 1); } else g.fillRect(x, y, 2, 2); }
@@ -198,6 +198,8 @@
     spot(i) { const q = this.layout().t[i]; return [q.cx, q.y - 26]; }
   };
   S.places = P;
+  // shared with room-scene.js
+  S.kit = { g, A, img, spr, mid, shadow, tile, pig, lamp, bubble, windowSpr, time: () => T };
 
   S.resize = () => {
     const box = cv.parentElement.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.floor(box.width * dpr / 184)) / dpr;

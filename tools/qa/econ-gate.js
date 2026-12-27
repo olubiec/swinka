@@ -2,3 +2,4 @@
 // Usage: node tools/qa/econ-gate.js
 'use strict';
 require('./bistro-test.js');
+require('./rooms-test.js');

@@ -27,13 +27,26 @@ button:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
 #goal small{color:var(--hay);font-size:15px;white-space:nowrap}
 #goal.done{background:var(--moss);animation:pulse 1s infinite}
 @keyframes pulse{50%{transform:scale(1.025)}}
-#nav{position:absolute;inset:auto 0 0;height:calc(66px + var(--sb));padding:5px 5px var(--sb);display:grid;grid-template-columns:repeat(5,1fr);gap:4px;z-index:3;background:var(--w1);border-top:3px solid var(--w0);box-shadow:inset 0 3px 0 var(--w2)}
+#nav{position:absolute;inset:auto 0 0;height:calc(66px + var(--sb));padding:5px 5px var(--sb);display:grid;grid-template-columns:repeat(6,1fr);gap:3px;z-index:3;background:var(--w1);border-top:3px solid var(--w0);box-shadow:inset 0 3px 0 var(--w2)}
 #nav button{position:relative;height:54px;border-radius:7px;color:var(--l2);font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
 #nav button.on{background:var(--l3);color:var(--w0);border:2px solid var(--w0);box-shadow:inset 0 -3px 0 var(--l1)}
 #seeds{position:absolute;z-index:3;inset:auto 0 calc(66px + var(--sb));display:flex;gap:6px;overflow-x:auto;padding:7px 8px;background:rgba(71,40,28,.9);scrollbar-width:none}
 #seeds button{flex:none;width:70px;height:58px;border:2px solid var(--w0);border-radius:7px;background:var(--l2);font-size:13px;display:grid;justify-items:center;align-content:center;position:relative}
 #seeds button.on{background:#e3eab4;box-shadow:0 0 0 3px #ffd166}
 #seeds sup{position:absolute;right:3px;top:0;font-size:13px;font-weight:700}
+/* rooms */
+#plate{position:absolute;top:calc(58px + var(--st));left:8px;max-width:calc(100% - 16px);min-height:36px;display:flex;align-items:center;gap:8px;padding:2px 10px 4px;border:2px solid var(--w0);border-radius:7px;background:var(--l3);box-shadow:inset 0 -3px 0 var(--l1),0 2px 0 rgba(36,24,36,.55);font-size:16px;font-weight:700}
+#plate span{display:inline-flex}#plate small{font-size:14px;font-weight:400;color:var(--w1)}
+.inroom #goal{top:calc(102px + var(--st))}
+#roombar{position:absolute;z-index:3;inset:auto 0 calc(66px + var(--sb));height:74px;display:flex;gap:6px;overflow-x:auto;padding:7px 8px;background:rgba(71,40,28,.9);scrollbar-width:none}
+#roombar button{flex:1 0 46px;max-width:78px;height:58px;border:2px solid var(--w0);border-radius:7px;background:var(--l2);font-size:13px;display:grid;justify-items:center;align-content:center;position:relative;overflow:hidden}
+#roombar button.on{background:#e3eab4;box-shadow:0 0 0 3px #ffd166}#roombar button.off{background:var(--l1);opacity:.7}
+#roombar button.go{background:var(--hay);flex-basis:62px;margin-left:auto}#roombar button.done{background:var(--moss2);flex-basis:58px}
+#roombar .tool,#roombar .item{flex:1 0 62px}#roombar .item{max-width:62px}#roombar p{color:var(--l3);font-size:15px;align-self:center;padding:0 4px;flex:1 1 120px}
+#roombar canvas.pig{width:64px;height:64px;margin:-23px -12px -7px}#roombar span{line-height:1.1;letter-spacing:0}
+#roombar .fit{height:36px;display:grid;place-items:center}#roombar sup{position:absolute;right:3px;top:0;font-size:13px;font-weight:700}
+@media(max-width:345px){#roombar{gap:4px;padding:7px 5px}#roombar button{flex-basis:44px;font-size:12px}#roombar button.go{flex-basis:56px}}
+.pic.tall{height:76px}.swatch{font-size:0;line-height:0;width:72px;height:48px;overflow:hidden;border-radius:4px}.dim{opacity:.28}
 #sheet{position:absolute;inset:0;z-index:5}.shade{position:absolute;inset:0;background:rgba(36,24,36,.55)}
 #sheet section{position:absolute;inset:auto 0 0;max-height:82%;display:flex;flex-direction:column;background:var(--l2);border-top:4px solid var(--w0);border-radius:14px 14px 0 0;box-shadow:inset 0 4px 0 var(--w3);animation:rise .22s ease-out}
 @keyframes rise{from{transform:translateY(60px);opacity:.3}}

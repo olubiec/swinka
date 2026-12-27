@@ -21,12 +21,12 @@
     const drop = e => { if (!from) return; from = null; if (p.held) { p.held = false; p.vy = 0; p.act = 'idle'; p.left = 1; return; } if (e.type === 'pointerup') W.pet(id); };
     el.onpointerup = drop; el.onpointercancel = drop;
   }
-  W.pet = id => { const p = list[id]; if (p) { p.act = 'happy'; p.left = 1.8; hearts(p); } api.snd.wheek(); const s = api.s, now = Date.now(); if (!p || now - (p.petAt || 0) > 20000) { if (p) p.petAt = now; s.bond[id] = (s.bond[id] || 0) + 1; } if (W.onPet) W.onPet(id); };
+  W.pet = id => { const p = list[id]; if (p) { p.act = 'happy'; p.left = 1.8; hearts(p); } api.snd.wheek(); api.pet(id); if (W.onPet) W.onPet(id); };
   W.eat = id => { const p = list[id]; if (p) { p.act = 'eat'; p.left = 3; hearts(p); } };
   const hearts = p => api.float(p.x / S.k, (p.y - 46 * S.k) / S.k, api.ic('i_heart', 1.5));
   W.start = a => { api = a; layer = document.querySelector('#walkers'); };
   W.tick = (s, dt) => {
-    t += dt; const k = S.k, floor = ground(), on = Object.keys(s.walk).filter(id => C.team(s).includes(id) && !working(s, id) && !W.away.includes(id));
+    t += dt; const k = S.k, floor = ground(), on = S.place === 'room' ? [] : Object.keys(s.walk).filter(id => C.team(s).includes(id) && !working(s, id) && !W.away.includes(id));
     for (const id of Object.keys(list)) if (!on.includes(id)) { list[id].el.remove(); delete list[id]; }
     for (const id of on) if (!list[id]) add(id);
     for (const id of on) {

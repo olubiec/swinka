@@ -6,6 +6,9 @@ The whole game, for phone, browser and the Windows app. No build step: open `ind
 |---|---|
 | `data.js` | All numbers and texts: crops, dishes, pigs and their order, guests, decor, goals |
 | `core.js` | Rules without a screen (also runs in node), save checking, offline earnings |
+| `furniture.js` | The rooms in numbers: furniture, wallpapers, floors, first look of each room |
+| `rooms.js` | The rooms without a screen (also runs in node): placing, physics, pigs finding their way, cosiness, wishes |
+| `room-scene.js` | The rooms on the screen: drawing, touch, decorating mode |
 | `scene.js` | Drawing of garden, kitchen and bistro, light, particles, hit areas |
 | `game.js` | HUD, sheets, touch, loop. Save key `cuy-bistro-1` in localStorage |
 | `walkers.js` | Pigs that walk across the screen, petting and carrying |
@@ -18,6 +21,8 @@ The whole game, for phone, browser and the Windows app. No build step: open `ind
 
 New crystal picture: draw it in `tools/art/crystals/drawings.js`, then run `node tools/art/crystals/build.js preview.png` and look at the preview.
 
-Checks: `node tools/qa/bistro-test.js`, `node tools/qa/web-smoke.js [folder for screenshots]`.
+New furniture: draw it in `tools/art/rooms_art.py`, run `python3 tools/art/bistro_art.py`, add one line to `furniture.js`.
+
+Checks: `node tools/qa/bistro-test.js`, `node tools/qa/rooms-test.js`, `node tools/qa/web-smoke.js [folder for screenshots]`.
 
 Music: "Exploring Town" by Spring Spring (CC0). Font: Jersey 20 (OFL, `assets/OFL.txt`). Sounds: `assets/LICENSES/sounds.md` in the repository root.

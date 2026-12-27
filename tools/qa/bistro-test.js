@@ -63,6 +63,12 @@ for (let k = 0; k < 90 * 60 * 2; k++) {
   assert(Number.isFinite(s.coins) && s.coins >= 0); for (const v in s.veg) assert(s.veg[v] >= 0); for (const d in s.stock) assert(s.stock[d] >= 0 && s.stock[d] <= D.STOCK_CAP);
   if (!reach[s.level]) reach[s.level] = ((now - T0) / 60000).toFixed(1);
   if (k % 240 === 0) { stuck = s.stats.served === lastCoins && k > 0 ? stuck + 1 : 0; lastCoins = s.stats.served; assert(stuck < 2, 'player is stuck'); }
+  if (k % 240 === 0) { // the rooms, the pictures and the decorations, once every 2 minutes
+    if (k % 1200 === 0) { const id = ['chef', 's_carrot', 'soup'][(k / 1200) % 3]; s.art[id] = { b: '', n: 0, done: true }; C.finishPicture(s, id, 'small'); }
+    for (const id of C.team(s)) if (s.wish[id] && s.wish[id].k === 'snack') C.feedPig(s, id, s.wish[id].v, []); else C.petPig(s, id, []);
+    const nice = Object.keys(D.FURNITURE).filter(f => C.canBuy(s, f) && D.FURNITURE[f].price < s.coins / 4 && !s.rooms.kuki.items.some(i => i.id === f)); if (nice.length) { C.buyFurniture(s, nice[0]); C.place(s, 'kuki', nice[0], 120, 60); if (s.coins > 3000) C.growRoom(s, 'kuki'); }
+    if (s.goal > 11) Object.keys(D.DECOR).some(g => Object.keys(D.DECOR[g].items).some(i => !s.owned[i] && D.DECOR[g].items[i][1] && D.DECOR[g].items[i][1] < s.coins / 4 && C.decorate(s, g, i)));
+  }
   if (k % 3) continue;
   if (C.goalDone(s)) { C.claimGoal(s); continue; }
   const w = s.tables.findIndex(t => t.phase === 'wait' && s.stock[t.dish] > 0); if (w >= 0) { C.serve(s, w, []); continue; }
@@ -77,5 +83,5 @@ for (let k = 0; k < 90 * 60 * 2; k++) {
     Object.keys(D.DECOR).some(g => Object.keys(D.DECOR[g].items).some(i => !s.owned[i] && D.DECOR[g].items[i][1] && C.decorate(s, g, i)));
 }
 console.log('minutes to level:', JSON.stringify(reach)); console.log({ served, gaveup, coins: s.coins, level: s.level, staff: s.staff, goal: s.goal, tables: s.tables.filter(t => t.open).length });
-assert(s.level >= 8 && gaveup < served * 0.35, 'pace');
+assert(s.goal > 18, 'goals move on'); assert(s.level >= 8 && gaveup < served * 0.35, 'pace');
 console.log('bistro-test: PASS');
