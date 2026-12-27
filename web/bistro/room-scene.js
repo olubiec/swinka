@@ -224,16 +224,16 @@
     if (!o) return api.toast('There is no space. It waits in the storage.', 'i_basket');
     const b = R.body(L, o); if (!w && F[f].kind !== 'rug') b.z = 110; else api.snd.play('pop', .3); if (F[f].kind === 'floor') R.nudge(L); if (ev.length) api.events(ev); if (o.x < cam + 20 || o.x > cam + S.W - 20) look(o.x - S.W / 2); api.save();
   };
-  let barSig = '';
+  let barSig = '', wasEdit = false;
   const fit = f => { const a = A[f === 'window' ? 'window_sun_day' : f], w = a[2] / (F[f].n || 1); return `<span class="fit">${api.ic(f === 'window' ? 'window_sun_day' : f, Math.max(.5, Math.min(1.5, Math.floor(Math.min(56 / w, 36 / a[3]) * 4) / 4)), F[f].n)}</span>`; };
   M.sig = s => S.place === 'room' && L ? [M.id, M.edit, sel, JSON.stringify(s.box), C.team(s).length, C.atDoor(s), C.cosy(s, M.id).n, Object.keys(s.wish).join('')].join() : '';
   M.hud = s => {
     if (S.place !== 'room' || !L) return; const c = C.cosy(s, M.id), n = D.STAFF[M.id].name;
     $('#plate').innerHTML = `${n}'s room <span>${api.stars(c.lv)}</span><small>${c.next ? c.n + '/' + c.next : c.n}</small>`; $('#plate').hidden = M.edit;
-    const sig = M.sig(s); if (sig === barSig) return; barSig = sig; const box = $('#roombar'), x = box.scrollLeft, o = M.edit && L.room.items.find(i => i.u === sel);
+    const sig = M.sig(s); if (sig === barSig) return; barSig = sig; const box = $('#roombar'), x = box.scrollLeft, flipped = M.edit !== wasEdit; wasEdit = M.edit; const o = M.edit && L.room.items.find(i => i.u === sel);
     if (!M.edit) box.innerHTML = Object.keys(D.STAFF).map(id => C.team(s).includes(id) ? `<button data-r="go:${id}" class="${id === M.id ? 'on' : ''} ${s.wish[id] && id !== M.id ? 'dot' : ''}" aria-label="Room of ${D.STAFF[id].name}">${api.pigEl(id, 'front')}<span>${D.STAFF[id].name}</span></button>` : `<button class="off" data-r="no:${id}" aria-label="${D.STAFF[id].name} has not moved in yet">${api.ic(C.atDoor(s) === id ? 'i_heart' : 'i_padlock', 1.5)}<span>${D.STAFF[id].name}</span>${D.ARRIVALS[id] && C.waitFor(s, id, Date.now()) ? `<small>${C.countdown(C.waitFor(s, id, Date.now())).split(' ')[0]}</small>` : ''}</button>`).join('') + `<button data-r="edit" class="go">${api.ic('i_brush', 2)}<span>Decorate</span></button>`;
     else box.innerHTML = `<button data-r="done" class="done">${api.ic('i_check', 2)}<span>Done</span></button>` + (o ? `<button class="tool" data-r="turn">${api.ic('i_replay', 1.5)}<span>Turn</span></button><button class="tool" data-r="away">${api.ic('i_basket', 1.5)}<span>Put away</span></button>` + (F[o.id].own ? '' : `<button class="tool" data-r="sell">${api.ic('i_clover', 1.5)}<span>Sell +${C.sellPrice(o.id)}</span></button>`) : `<button class="go" style="margin:0" data-r="shop">${api.ic('i_shop', 1.5)}<span>Shop</span></button>` + (Object.keys(s.box).map(f => `<button class="item" data-r="put:${f}" aria-label="Place ${F[f].name}">${fit(f)}<sup>${s.box[f]}</sup></button>`).join('') || '<p>Drag things to move them. Tap one for more.</p>'));
-    box.scrollLeft = M.edit ? 0 : x; box.querySelectorAll('canvas.pig').forEach(q => S.pigCanvas(q.dataset.pig, q, 'front'));
+    box.scrollLeft = flipped ? 0 : x; box.querySelectorAll('canvas.pig').forEach(q => S.pigCanvas(q.dataset.pig, q, 'front'));
   };
   $('#roombar').addEventListener('click', e => {
     const b = e.target.closest('[data-r]'); if (!b) return; const s = api.s, [a, v] = b.dataset.r.split(':'); api.snd.unlock(); api.snd.play('pop', .2);

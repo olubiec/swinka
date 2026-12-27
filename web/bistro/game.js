@@ -91,12 +91,13 @@
   addEventListener('pointerdown', e => {
     if (e.pointerType !== 'mouse' || e.button !== 0) return;
     const bar = e.target.closest && e.target.closest(HBAR); if (!bar || bar.scrollWidth <= bar.clientWidth) return;
+    const r = bar.getBoundingClientRect(); if (e.clientY > r.top + bar.clientHeight) return;
     dragBar = { bar, x: e.clientX, sl: bar.scrollLeft, moved: false };
   }, true);
   addEventListener('pointermove', e => {
     if (!dragBar) return; const dx = e.clientX - dragBar.x;
     if (!dragBar.moved && Math.abs(dx) > 5) dragBar.moved = true;
-    if (dragBar.moved) { dragBar.bar.scrollLeft = dragBar.sl - dx; }
+    if (dragBar.moved) { e.preventDefault(); dragBar.bar.scrollLeft = dragBar.sl - dx; }
   }, true);
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => {
     if (!dragBar) return; if (dragBar.moved) { barDragged = true; setTimeout(() => { barDragged = false; }, 0); } dragBar = null;
