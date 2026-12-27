@@ -27,6 +27,10 @@ setTimeout(() => { console.error('timeout'); process.exit(1); }, 170000).unref()
   const before = await ev(() => { GAME.s.plots.forEach(q => { if (q.crop) q.start = 1; }); return GAME.s.veg.carrot || 0; }); await wait(300); await shot('garden-ripe');
   for (const i of [0, 1, 2]) await tapAt('garden', i);
   assert(await ev(() => GAME.s.veg.carrot) > before, 'carrots harvested');
+  // a redraw during a tap must not swallow it
+  await ev(() => { document.addEventListener('pointerdown', () => { GAME.s.veg.lettuce++; GAME.s.plots[0].crop = 'carrot'; GAME.s.plots[0].start = 1; }, { once: true, capture: true }); });
+  const cdp = await p.context().newCDPSession(p), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+  await touch('touchStart', [{ x: 60, y: 76 }]); await wait(120); await touch('touchEnd', []); await wait(200); assert.equal(await ev(() => GAME.s.goal), 1, 'goal reward collected');
   // kitchen: cook and collect
   await ev(() => { for (const v in DATA.CROPS) GAME.s.veg[v] = 9; });
   await p.tap('[data-p=kitchen]'); await tapAt('kitchen', 'board'); await p.waitForSelector('[data-act^=cook]'); await shot('station-start'); await p.tap('[data-act^=cook]:not([disabled])');

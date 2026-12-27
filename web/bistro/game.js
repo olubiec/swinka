@@ -23,7 +23,7 @@
     const g = C.goal(s), done = C.goalDone(s), now = Date.now();
     const kDot = keys(s.stations).some(a => s.stations[a].jobs.some(j => C.jobProgress(j, now) >= 1)), gDot = s.plots.some(p => p.crop && C.growth(p, now) >= 1), bDot = s.tables.some(t => t.phase === 'wait' && s.stock[t.dish] > 0);
     const sig = [s.coins, s.level, Math.floor(s.xp), s.goal, g && Math.min(g.n, s.stats[g.stat] || 0), kDot, gDot, bDot, S.place, C.orderReady(s), !!s.order].join();
-    if (sig === shown) return; shown = sig;
+    if (sig === shown || pressing) return; shown = sig; // never redraw a button under the finger
     $('#hudLevel').textContent = s.level; $('#hudXp').style.width = Math.min(100, s.xp / C.xpNeed(s.level) * 100) + '%'; $('#hudCoins').textContent = fmt(s.coins);
     $('#ordersBtn').hidden = !s.order; $('#ordersBtn').classList.toggle('dot', C.orderReady(s));
     const b = $('#goal'); b.hidden = !g; if (g) { b.className = done ? 'done' : ''; b.innerHTML = ic(done ? 'i_gift' : 'i_star', 1.5) + `<span>${g.text}</span><small>${done ? 'Collect +' + g.coins : Math.min(g.n, s.stats[g.stat] || 0) + '/' + g.n}</small>`; }
@@ -34,7 +34,7 @@
   const safeB = () => parseFloat(getComputedStyle($('#nav')).paddingBottom) || 0;
   let seedSig = '';
   function seeds() {
-    const sig = s.seed + s.level + JSON.stringify(s.veg); if (sig === seedSig) return; seedSig = sig;
+    const sig = s.seed + s.level + JSON.stringify(s.veg); if (sig === seedSig || pressing) return; seedSig = sig;
     const box = $('#seeds'), x = box.scrollLeft, next = keys(D.CROPS).find(c => D.CROPS[c].level > s.level);
     box.innerHTML = C.crops(s).map(c => `<button data-c="${c}" class="${c === s.seed ? 'on' : ''}" aria-label="Plant ${D.CROPS[c].name}">${ic('i_' + c, 1.75)}<span>${D.CROPS[c].name}</span><sup>${s.veg[c] || 0}</sup></button>`).join('') + (next ? `<button disabled style="opacity:.6">${ic('i_padlock', 1.75)}<span>Level ${D.CROPS[next].level}</span></button>` : '');
     box.scrollLeft = x;
