@@ -83,7 +83,7 @@
   };
   R.under = (room, o) => { // the table below a small thing
     const f = F[o.id]; if (f.kind !== 'small') return null;
-    return room.items.find(i => F[i.id].top && Math.abs(i.x - o.x) <= F[i.id].w / 2 && o.d <= i.d && o.d >= i.d - F[i.id].dp) || null;
+    return room.items.find(i => F[i.id].top && Math.abs(i.x - o.x) <= F[i.id].w / 2 && o.d <= i.d + 1 && o.d >= i.d - F[i.id].dp - 1) || null;
   };
   R.riders = (room, o) => F[o.id].top ? room.items.filter(i => i !== o && R.under(room, i) === o) : [];
 

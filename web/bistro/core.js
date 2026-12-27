@@ -50,6 +50,9 @@
     s.bond = counts(raw.bond, D.STAFF);
     if (isObj(raw.owned)) for (const g of keys(D.DECOR)) for (const id of keys(D.DECOR[g].items)) if (raw.owned[id]) s.owned[id] = 1;
     if (isObj(raw.dark)) for (const g of D.LAMP_SPOTS) if (raw.dark[g]) s.dark[g] = 1;
+    if (s.dark.candle) { for (let i = 0; i < 6; i++) s.dark['candle_' + i] = 1; delete s.dark.candle; }
+    if (s.dark.path) { for (let i = 0; i < 4; i++) s.dark['path_' + i] = 1; delete s.dark.path; }
+    if (s.dark.lights && raw.decor && raw.decor.lights === 'pendant') { for (let i = 0; i < 3; i++) s.dark['lights_' + i] = 1; delete s.dark.lights; }
     if (isObj(raw.decor)) for (const g of keys(D.DECOR)) { const it = D.DECOR[g].items[raw.decor[g]]; if (it && (!it[1] || s.owned[raw.decor[g]])) s.decor[g] = raw.decor[g]; }
     if (isObj(raw.order) && isObj(raw.order.need) && keys(raw.order.need).length && keys(raw.order.need).every(k => D.DISHES[k])) s.order = { need: counts(raw.order.need, D.DISHES, D.STOCK_CAP), coins: num(raw.order.coins, 50), who: D.GUESTS[raw.order.who] ? raw.order.who : 'olive' };
     s.seen = num(raw.seen, 0, 1e14);
@@ -67,6 +70,7 @@
     // guests who were eating when the game was closed left their coins on the table
     if (Array.isArray(raw.tables)) for (const t of raw.tables) if (isObj(t) && t.phase === 'eat' && D.DISHES[t.dish] && D.GUESTS[t.guest]) { s.coins += C.pay(s, t); s.friends[t.guest] = (s.friends[t.guest] || 0) + 1; }
     if (isObj(raw.settings)) { s.settings.music = raw.settings.music !== false; s.settings.sound = raw.settings.sound !== false; s.settings.hand = raw.settings.hand !== false; }
+    if (raw.migratedDesktop) s.migratedDesktop = 1;
     return s;
   };
 
@@ -278,10 +282,11 @@
   // ---- helpers at work ----
   const work = {
     kuki(s, now) {
+      const smart = s.staff.kuki || 1;
       const ripe = s.plots.findIndex(p => p.crop && C.growth(p, now) >= 1);
-      if (ripe >= 0) { const c = C.harvest(s, ripe, now); C.plant(s, ripe, C.wantCrop(s), now); return { type: 'auto', who: 'kuki', plot: ripe, crop: c }; }
+      if (ripe >= 0) { const c = C.harvest(s, ripe, now); C.plant(s, ripe, C.wantCrop(s, smart), now); return { type: 'auto', who: 'kuki', plot: ripe, crop: c }; }
       const free = s.plots.findIndex(p => p.open && !p.crop);
-      if (free >= 0) { C.plant(s, free, C.wantCrop(s), now); return { type: 'auto', who: 'kuki', plot: free }; }
+      if (free >= 0) { C.plant(s, free, C.wantCrop(s, smart), now); return { type: 'auto', who: 'kuki', plot: free }; }
     },
     ned(s, now, ev) {
       for (const at of keys(s.stations)) { const d = C.collect(s, at, now, ev); if (d.length) return { type: 'auto', who: 'ned', at, dishes: d }; }
@@ -292,10 +297,22 @@
     },
     glen(s, now, ev) { const i = s.tables.findIndex(t => t.phase === 'wait' && s.stock[t.dish] > 0); if (i >= 0) { C.serve(s, i, ev, true); return { type: 'auto', who: 'glen', table: i }; } }
   };
-  C.wantCrop = s => {
+  C.wantCrop = (s, smartLevel) => {
+    const lv = smartLevel != null ? smartLevel : (s.staff.kuki || 1);
+    const crops = C.crops(s);
     const have = c => (s.veg[c] || 0) + s.plots.filter(p => p.crop === c).length * D.CROP_YIELD;
     const use = {}; for (const d of C.dishes(s)) for (const v of keys(D.DISHES[d].need)) use[v] = (use[v] || 0) + D.DISHES[d].need[v];
-    return C.crops(s).sort((a, b) => have(a) / (use[a] || .5) - have(b) / (use[b] || .5))[0];
+    if (lv <= 1) return crops.slice().sort((a, b) => have(a) / (use[a] || .5) - have(b) / (use[b] || .5))[0];
+    const open = crops.filter(c => (s.veg[c] || 0) < D.VEG_CAP - D.CROP_YIELD);
+    const free = open.length ? open : crops.filter(c => (s.veg[c] || 0) < D.VEG_CAP);
+    const pool = free.length ? free : crops;
+    const demand = {};
+    if (lv >= 3) {
+      for (const t of s.tables) if ((t.phase === 'wait' || t.phase === 'in') && !(s.stock[t.dish] > 0) && D.DISHES[t.dish]) for (const v of keys(D.DISHES[t.dish].need)) demand[v] = (demand[v] || 0) + 6;
+      if (s.order && s.order.need) for (const d of keys(s.order.need)) { const miss = Math.max(0, s.order.need[d] - (s.stock[d] || 0)); if (miss && D.DISHES[d]) for (const v of keys(D.DISHES[d].need)) demand[v] = (demand[v] || 0) + miss * 4; }
+    }
+    const target = c => 6 + 4 * Math.sqrt(use[c] || 1) + (demand[c] || 0);
+    return pool.slice().sort((a, b) => have(a) / target(a) - have(b) / target(b))[0];
   };
 
   C.freeGuests = s => keys(D.GUESTS).filter(g => (D.GUESTS[g].level || 1) <= s.level && !s.tables.some(t => t.phase !== 'empty' && t.guest === g));

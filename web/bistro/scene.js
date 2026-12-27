@@ -38,6 +38,12 @@
   }
   const ring = (cx, cy, r, p, col) => { g.lineWidth = 2; g.strokeStyle = '#47281c'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); g.strokeStyle = col; g.beginPath(); g.arc(cx, cy, r, -1.57, -1.57 + 6.283 * p); g.stroke(); };
   const bar = (x, y, w, p, col) => { x = Math.round(x); y = Math.round(y); g.fillStyle = '#3a1d17'; g.fillRect(x, y, w, 5); g.fillStyle = '#fbf0d9'; g.fillRect(x + 1, y + 1, w - 2, 3); g.fillStyle = col; g.fillRect(x + 1, y + 1, Math.round((w - 2) * p), 3); };
+  const GLYPH = { '+': [0, 2, 7, 2, 0], 0: [7, 5, 5, 5, 7], 1: [2, 6, 2, 2, 7], 2: [7, 1, 7, 4, 7], 3: [7, 1, 7, 1, 7], 4: [5, 5, 7, 1, 1], 5: [7, 4, 7, 1, 7], 6: [7, 4, 7, 5, 7], 7: [7, 1, 1, 2, 2], 8: [7, 5, 7, 5, 7], 9: [7, 5, 7, 1, 7] };
+  function badge(x, y, txt) {
+    x = Math.round(x); y = Math.round(y); const w = txt.length * 4 + 3;
+    g.fillStyle = '#47281c'; g.fillRect(x, y, w, 9); g.fillStyle = '#6f4328'; g.fillRect(x + 1, y + 1, w - 2, 7); g.fillStyle = '#ffd166';
+    for (let i = 0; i < txt.length; i++) { const bm = GLYPH[txt[i]]; if (!bm) continue; for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (bm[r] & (4 >> c)) g.fillRect(x + 2 + i * 4 + c, y + 2 + r, 1, 1); }
+  }
   function bubble(cx, base, w, h, col) {
     const x = Math.round(cx - w / 2), y = Math.round(base - h);
     g.fillStyle = '#47281c'; g.fillRect(x + 2, y, w - 4, h); g.fillRect(x, y + 2, w, h - 4); g.fillRect(cx - 3, y + h, 6, 2); g.fillRect(cx - 1, y + h + 2, 3, 2);
@@ -119,20 +125,20 @@
         for (let k = 0; k < 3; k++) { const b = gr >= 1 && !S.still ? Math.round(Math.max(0, Math.sin(T * 4 - k * .7 + i)) * 1.6) : 0; spr(n, r.x + 5 + k * 15, r.y + 21 - a[3] - b + (k % 2 ? 3 : 0)); }
         if (gr < 1) bar(r.cx - 17, r.y + 24, 34, gr, '#97a569'); else if (!S.still && Math.floor(T * 3 + i) % 4 === 0) spr('i_sparkle', r.x + 38, r.y - 8);
       });
-      const lit = night > .02 || sky.a === 'evening' || sky.b === 'evening' || sky.a === 'morning' && sky.t < .5, post = s.decor.path, on = lit && !s.dark.path, seats = this.posts(L);
-      for (const [px, py] of seats) { shadow(px, py, 6); lampSpr(post, px, py, on, px); if (on) lamp(px, py - lampTop(post), post.replace('_on', '')); }
+      const lit = night > .02 || sky.a === 'evening' || sky.b === 'evening' || sky.a === 'morning' && sky.t < .5, post = s.decor.path, seats = this.posts(L);
+      seats.forEach(([px, py], k) => { const onK = lit && !s.dark['path_' + k]; shadow(px, py, 6); lampSpr(post, px, py, onK, px); if (onK) lamp(px, py - lampTop(post), post.replace('_on', '')); });
       const yd = s.decor.yard, [yx, yy] = this.yard(L), fire = lit && !s.dark.yard; if (yd === 'campfire_base') { shadow(yx, yy, 17); mid(yd, yx, yy + 2); if (fire) { mid('campfire_flame', yx, yy - 6, Math.floor(T * 9) % (A.campfire_flame[2] / 32), A.campfire_flame[2] / 32); lamp(yx, yy - 14, 'campfire'); } } else if (yd === 'brazier_on') { shadow(yx, yy, 8); lampSpr(yd, yx, yy, fire, 3); if (fire) lamp(yx, yy - 11, 'brazier'); } else mid(yd, yx, yy);
       if (lit) lamp(mx + 62, hz + 12, 'barn');
       lamp(mx, (L[0].y + end) / 2, 'moon');
       return () => { // above the darkness
-        if (on && !S.still) for (const [px, py] of seats) for (let k = 0; k < 2; k++) { const t = T * (2.1 + k * .7) + px + k * 3; g.fillStyle = k ? '#efdcb8' : '#fbf0d9'; g.fillRect(Math.round(px + Math.sin(t) * (7 + k * 4)), Math.round(py - lampTop(post) + Math.cos(t * 1.6) * 6), 1 + (Math.floor(T * 12 + k) % 2), 1); } // moths
+        if (lit && !S.still) seats.forEach(([px, py], idx) => { if (s.dark['path_' + idx]) return; for (let k = 0; k < 2; k++) { const t = T * (2.1 + k * .7) + px + k * 3; g.fillStyle = k ? '#efdcb8' : '#fbf0d9'; g.fillRect(Math.round(px + Math.sin(t) * (7 + k * 4)), Math.round(py - lampTop(post) + Math.cos(t * 1.6) * 6), 1 + (Math.floor(T * 12 + k) % 2), 1); } }); // moths
         if (night > .2) for (let i = 0; i < 16; i++) { const x = (i * 53 + Math.sin(T * .5 + i) * 14) % S.W, y = hz + 20 + (i * 71) % (S.H - hz - 60) + Math.cos(T * .7 + i * 2) * 9, a = (Math.sin(T * 2 + i * 1.7) + 1) / 2 * night; g.fillStyle = `rgba(246,226,120,${a})`; g.fillRect(Math.round(x), Math.round(y), 2, 2); g.fillStyle = `rgba(246,226,120,${a * .25})`; g.fillRect(Math.round(x) - 2, Math.round(y) - 2, 6, 6); }
         else if (!S.still) for (let i = 0; i < 3; i++) { const x = (T * 9 + i * 90) % (S.W + 30) - 15, y = hz + 40 + i * 70 + Math.sin(T * 1.5 + i) * 16, o = Math.floor(T * 8 + i) % 2; g.fillStyle = ['#fbf0d9', '#f2b5a0', '#e9c871'][i]; g.fillRect(Math.round(x), Math.round(y), o ? 2 : 1, 3); g.fillRect(Math.round(x) + 3, Math.round(y), o ? 2 : 1, 3); g.fillStyle = '#3a1d17'; g.fillRect(Math.round(x) + 2, Math.round(y), 1, 3); }
       };
     },
     posts(L) { const m = S.W / 2, y = L[0].y - 11, e = L[11].y + 44; return [[m - 19, y], [m + 19, y], [m - 20, e], [m + 20, e]]; },
     yard(L) { return [S.W / 2 - 62, L[11].y + 62]; },
-    hit(x, y) { const L = this.layout(), i = L.findIndex(r => x >= r.x - 2 && x <= r.x + r.w + 2 && y >= r.y - 8 && y <= r.y + this.rows - 9); if (i >= 0) return { type: 'plot', i, x: L[i].cx, y: L[i].y + 8 }; const p = this.posts(L).find(q => Math.abs(x - q[0]) < 11 && y < q[1] + 6 && y > q[1] - 26), q = this.yard(L); return p ? { type: 'lamp', slot: 'path', x: p[0], y: p[1] - 14 } : Math.abs(x - q[0]) < 20 && Math.abs(y - q[1] + 10) < 20 && /^(campfire|brazier)/.test(S.s.decor.yard) ? { type: 'lamp', slot: 'yard', x: q[0], y: q[1] - 14 } : null; }
+    hit(x, y) { const L = this.layout(), i = L.findIndex(r => x >= r.x - 2 && x <= r.x + r.w + 2 && y >= r.y - 8 && y <= r.y + this.rows - 9); if (i >= 0) return { type: 'plot', i, x: L[i].cx, y: L[i].y + 8 }; const seats = this.posts(L), pi = seats.findIndex(q => Math.abs(x - q[0]) < 11 && y < q[1] + 6 && y > q[1] - 26), q = this.yard(L); return pi >= 0 ? { type: 'lamp', slot: 'path_' + pi, x: seats[pi][0], y: seats[pi][1] - 14 } : Math.abs(x - q[0]) < 20 && Math.abs(y - q[1] + 10) < 20 && /^(campfire|brazier)/.test(S.s.decor.yard) ? { type: 'lamp', slot: 'yard', x: q[0], y: q[1] - 14 } : null; }
   };
   // Pigs move to the music: [x, y, turned round, animation]
   S.dance = id => {
@@ -176,9 +182,13 @@
         }
       }
       lamp(c + 8, L.st.pot.base - 24, 'ceiling'); lamp(c, L.st.board.base - 10, 'ceiling');
-      const act = S.act.cook, on = act && T - act.t < 4 ? act.at : ['board', 'pot', 'oven'].find(k => s.stations[k].jobs.some(j => C.jobProgress(j, now) < 1)) || 'board', q = L.st[on];
-      go('cuy', q.cx + (q.bx > q.cx ? 42 : -42), q.base + 13, act && T - act.t < 1.2 ? 'happy' : 'idle', 80);
-      if (s.staff.ned) { const o = S.act.ned && T - S.act.ned.t < 4 ? S.act.ned.at : 'pot', z = L.st[o]; go('ned', z.cx + (z.bx > z.cx ? 66 : -66), z.base + 26, 'idle', 60); }
+      const act = S.act.cook, on = act && T - act.t < 4 ? act.at : ['board', 'pot', 'oven'].find(k => s.stations[k].jobs.some(j => C.jobProgress(j, now) < 1)) || (s.staff.ned ? 'pot' : 'board'), q = L.st[on];
+      if (s.staff.ned) {
+        const o = S.act.ned && T - S.act.ned.t < 4 ? S.act.ned.at : on, z = L.st[o];
+        go('ned', z.cx + (z.bx > z.cx ? 42 : -42), z.base + 13, act && T - act.t < 1.2 ? 'happy' : 'idle', 75);
+      } else {
+        go('kuki', q.cx + (q.bx > q.cx ? 42 : -42), q.base + 13, act && T - act.t < 1.2 ? 'happy' : 'idle', 80);
+      }
     },
     hit(x, y) { const L = this.layout(); for (const at in L.st) { const q = L.st[at]; if (y > q.base - 58 && y < q.base + 16) return { type: 'station', at, x: q.cx, y: q.base - 30 }; } return null; }
   };
@@ -201,7 +211,7 @@
       const up = !s.dark.lights;
       if (dc.lights === 'fairy_lights_on') for (let x = c - 120; x < S.W; x += 48) { if (up) spr('fairy_lights_on', x, w - 96, Math.floor(T * 2) % 4, 4); else spr('fairy_lights', x, w - 96); if (up) for (const q of [8, 24, 40]) lamp(x + q, w - 88, 'fairy_lights'); }
       if (dc.lights === 'bunting') for (let x = c - 120; x < S.W; x += 40) spr('bunting', x, w - 98);
-      if (dc.lights === 'pendant') for (const x of [c - 60, c, c + 60]) { g.fillStyle = '#3a1d17'; g.fillRect(x - 1, 0, 1, w - 108); spr('pendant', x - 12, w - 108); if (up) lamp(x, w - 88, 'pendant'); }
+      if (dc.lights === 'pendant') [c - 60, c, c + 60].forEach((x, k) => { g.fillStyle = '#3a1d17'; g.fillRect(x - 1, 0, 1, w - 108); spr('pendant', x - 12, w - 108); if (!s.dark['lights_' + k]) lamp(x, w - 88, 'pendant'); });
       lamp(c, w + L.q * 1.4, 'ceiling');
       if (dc.rug !== 'none') { const a = A[dc.rug]; g.drawImage(img.atlas, a[0], a[1], a[2], a[3], c - a[2], Math.round(w + L.q * 1.5) - a[3], a[2] * 2, a[3] * 2); }
       const list = [];
@@ -211,8 +221,8 @@
         list.push([q.y - 3, () => { mid(dc.cushion, q.px, q.y + 4); }]);
         list.push([q.y + 1, () => {
           shadow(q.cx, q.y + 1, 16); mid(dc.table, q.cx, q.y + 2); g.fillStyle = '#ffd166';
-          if (t.phase === 'eat') spr('dish_' + t.dish, q.cx - 11, q.y - 38); else lampSpr(dc.candle, q.cx, q.y - 18 + (A[dc.candle][3] > 16 ? 2 : 0), !s.dark.candle, i);
-          if (!s.dark.candle && t.phase !== 'eat') lamp(q.cx, q.y - 24, dc.candle.replace('_on', ''));
+          if (t.phase === 'eat') spr('dish_' + t.dish, q.cx - 11, q.y - 38); else lampSpr(dc.candle, q.cx, q.y - 18 + (A[dc.candle][3] > 16 ? 2 : 0), !s.dark['candle_' + i], i);
+          if (!s.dark['candle_' + i] && t.phase !== 'eat') lamp(q.cx, q.y - 24, dc.candle.replace('_on', ''));
         }]);
         if (t.phase === 'empty') return;
         let x = q.px, y = q.y, an = 'idle', left = q.l;
@@ -231,16 +241,20 @@
       if (s.staff.racuch) list.push([w + 14, () => { go('racuch', c + 44, w + 16, 'happy'); }]);
       list.sort((a, b) => a[0] - b[0]).forEach(x => x[1]());
       // counter with the finished dishes
-      const cy = S.H - S.bottom - 40, cx0 = Math.round(c - 67);
+      const cy = S.H - S.bottom - 40, cx0 = Math.round(c - 67), hasRadio = this.radio(s);
       g.fillStyle = 'rgba(36,24,36,.25)'; g.fillRect(cx0 - 4, cy + 36, 142, 5);
       if (s.staff.james) pig('james', c + 72, cy + 20, 'idle', true, 0, true);
       spr('display_case', cx0, cy);
-      const ds = Object.keys(D.DISHES).filter(d => s.stock[d] > 0).slice(-6);
-      ds.forEach((d, i) => { const x = cx0 + 6 + i * 21; spr('dish_' + d, x, cy - 3); for (let k = 0; k < Math.min(5, s.stock[d]); k++) { g.fillStyle = '#47281c'; g.fillRect(x + 3 + k * 3, cy + 20, 2, 2); } });
-      if (this.radio(s)) { const n = s.music.player + '_on', live = window.MUSIC.playing; lampSpr(n, c + 48, cy + 2, live, 0); if (live) S.notes(c + 48, cy - 14); }
+      const allDs = Object.keys(D.DISHES).filter(d => s.stock[d] > 0);
+      const maxShow = hasRadio ? 4 : 5, step = hasRadio ? 22 : 24, x0 = cx0 + (hasRadio ? 6 : 7);
+      const ds = allDs.slice(-maxShow), extra = allDs.length - ds.length;
+      ds.forEach((d, i) => { const x = x0 + i * step; spr('dish_' + d, x, cy - 1); bar(x + 2, cy + 19, 18, Math.min(1, s.stock[d] / D.STOCK_CAP), s.stock[d] >= D.STOCK_CAP ? '#ffd166' : '#97a569'); });
+      g.fillStyle = '#f6e2a0'; g.fillRect(cx0 + 4, cy + 2, 126, 1); g.fillStyle = '#c8963e'; g.fillRect(cx0 + 4, cy + 3, 126, 1);
+      if (extra > 0) badge(hasRadio ? cx0 + 101 : cx0 + 107, hasRadio ? cy + 6 : cy + 5, '+' + extra);
+      if (hasRadio) { const n = s.music.player + '_on', live = window.MUSIC.playing; lampSpr(n, c + 48, cy + 2, live, 0); if (live) S.notes(c + 48, cy - 14); }
       lamp(c, cy + 6, 62, '255,220,160');
     },
-    hit(x, y) { const L = this.layout(), cy = S.H - S.bottom - 40; const c0 = S.W / 2; if (Math.abs(x - c0 - 48) < 18 && y > cy - 14 && y < cy + 12 && this.radio(S.s)) return { type: 'music' }; if (y > cy) return { type: 'counter', x, y: cy }; if (x < c0 - 50 && y > L.wall - 60 && y < L.wall + 12) return { type: 'door' }; const i = L.t.findIndex(q => x >= q.x0 && x < q.x1 && y <= q.y + 6 && y > q.y - L.q + 6); if (i >= 0) return { type: 'table', i, x: L.t[i].cx, y: L.t[i].y - 26 }; const c = S.W / 2, dc = S.s.decor, w = L.wall, on = k => this.LIT[k].test(dc[k]); if (x > c + 66 && y > w - 34 && y < w + 10 && on('corner')) return { type: 'lamp', slot: 'corner', x: c + 84, y: w - 24 }; if (Math.abs(x - c - 7) < 24 && y > w - 46 && y < w + 8 && on('hearth')) return { type: 'lamp', slot: 'hearth', x: c + 7, y: w - 40 }; if (y > w - 108 && y < w - 78 && Math.abs(x - c) > 16 && on('lights')) return { type: 'lamp', slot: 'lights', x, y: w - 88 }; if (y < L.wall && y > L.wall - 90 && x > c - 14 && x < c + 26) return y < L.wall - 54 ? { type: 'frame', x, y } : { type: 'decor' }; if (y < L.wall) return { type: 'decor' }; return null; },
+    hit(x, y) { const L = this.layout(), cy = S.H - S.bottom - 40; const c0 = S.W / 2; if (Math.abs(x - c0 - 48) < 18 && y > cy - 14 && y < cy + 12 && this.radio(S.s)) return { type: 'music' }; if (y > cy) return { type: 'counter', x, y: cy }; for (let i = 0; i < L.t.length; i++) { const t = S.s.tables[i], q = L.t[i]; if (t.open && t.phase === 'wait') { const bx = q.l ? q.cx + 5 : q.cx - 5, by = q.y - 27; if (x >= bx - 18 && x <= bx + 18 && y >= by - 32 && y <= by + 4) return { type: 'table', i, x: q.cx, y: q.y - 26 }; } } const i = L.t.findIndex(q => x >= q.x0 && x < q.x1 && y <= q.y + 6 && y > q.y - L.q + 6); if (i >= 0) return { type: 'table', i, x: L.t[i].cx, y: L.t[i].y - 26 }; if (x >= c0 - 94 && x <= c0 - 54 && y > L.wall - 57 && y < L.wall - 2) return { type: 'door' }; const c = S.W / 2, dc = S.s.decor, w = L.wall, on = k => this.LIT[k].test(dc[k]); if (x > c + 66 && y > w - 34 && y < w + 10 && on('corner')) return { type: 'lamp', slot: 'corner', x: c + 84, y: w - 24 }; if (Math.abs(x - c - 7) < 24 && y > w - 46 && y < w + 8 && on('hearth')) return { type: 'lamp', slot: 'hearth', x: c + 7, y: w - 40 }; if (y > w - 108 && y < w - 78 && on('lights')) { if (dc.lights === 'pendant') { const ps = [c - 60, c, c + 60], pk = ps.findIndex(px => Math.abs(x - px) < 22); if (pk >= 0) return { type: 'lamp', slot: 'lights_' + pk, x: ps[pk], y: w - 88 }; } else if (Math.abs(x - c) > 16) return { type: 'lamp', slot: 'lights', x, y: w - 88 }; } if (y < L.wall && y > L.wall - 90 && x > c - 14 && x < c + 26) return y < L.wall - 54 ? { type: 'frame', x, y } : { type: 'decor' }; if (y < L.wall) return { type: 'decor' }; return null; },
     spot(i) { const q = this.layout().t[i]; return [q.cx, q.y - 26]; }
   };
   S.places = P;

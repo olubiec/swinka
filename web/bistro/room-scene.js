@@ -151,7 +151,21 @@
   };
   function carry() { // the grabbed thing follows the finger
     const [x, y] = press.at, q = press.pig || press.item, f = press.item && F[q.id], fy = y + press.dy;
-    if (f && f.kind === 'wall') { q.x = x + cam + press.dx; q.d = clamp(wall() - fy, 6, 80); } else { const lift = press.pig ? 16 : f.kind === 'rug' ? 0 : 10, d = (fy + lift - wall()) / deep(), dd = clamp(d, 5, 99); q.x = clamp(x + cam + press.dx, 6, R.width(L.room) - 6); q.d = dd; const b = press.pig ? q : R.body(L, q), z = lift + Math.max(0, (dd - d) * deep()); b.z = z; b.vz = 0; }
+    if (f && f.kind === 'wall') { q.x = x + cam + press.dx; q.d = clamp(wall() - fy, 6, 80); } else {
+      const lift = press.pig ? 16 : f.kind === 'rug' ? 0 : 10, d = (fy + lift - wall()) / deep(), dd = clamp(d, 5, 99);
+      q.x = clamp(x + cam + press.dx, 6, R.width(L.room) - 6);
+      const b = press.pig ? q : R.body(L, q);
+      let snapped = false;
+      if (f && f.kind === 'small') {
+        const tb = L.room.items.find(i => i !== q && F[i.id].top && Math.abs(q.x - i.x) <= F[i.id].w / 2 + 4 && fy >= Y(i.d) - F[i.id].top - 12 && fy <= Y(i.d) + 4);
+        if (tb) {
+          q.x = clamp(q.x, tb.x - F[tb.id].w / 2 + 2, tb.x + F[tb.id].w / 2 - 2);
+          q.d = clamp(tb.d - 1, 5, 99);
+          b.z = F[tb.id].top + 6; b.vz = 0; snapped = true;
+        }
+      }
+      if (!snapped) { q.d = dd; b.z = lift + Math.max(0, (dd - d) * deep()); b.vz = 0; }
+    }
     if (press.riders) for (const [r, rx, rd] of press.riders) { r.x = q.x + rx; r.d = q.d + rd; }
     if (press.item && M.edit) { ghost = { id: q.id, x: q.x, d: q.d, u: q.u }; const has = L.room.items.indexOf(q), rest = { size: L.room.size, items: L.room.items.filter((_, n) => n !== has) }; if (!R.settle(rest, ghost)) ghost = null; }
   }

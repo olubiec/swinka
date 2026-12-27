@@ -57,7 +57,7 @@
     const box = api.full(true), s = api.s, art = s.art[p.id] || (s.art[p.id] = { b: '', n: 0, done: false }), W = p.w, H = p.h, cells = cellsOf(p), done = doneOf(p, art);
     const left = p.pal.map(() => 0), total = p.pal.map(() => 0); cells.forEach((c, i) => { total[c]++; if (!done[i]) left[c]++; });
     let col = Math.max(0, left.findIndex(n => n > 0)), streak = 0, dirty = true, alive = true;
-    const TOOLS = [['one', '1 x 1'], ['three', '3 x 3'], ['fill', 'Fill'], ['hand', 'Move']];
+    const TOOLS = [['one', '1 x 1'], ['hand', 'Move']];
     box.innerHTML = head(p.name, `<button class="sq" data-a="find" aria-label="Find an empty cell">${api.ic('i_sparkle', 2)}</button>`) +
       `<div class="paper"><canvas></canvas></div><div class="tools"><div class="row">${TOOLS.map(t => `<button class="btn plain" data-tool="${t[0]}">${t[1]}</button>`).join('')}<button class="btn plain" data-a="fit">Whole</button><button class="btn gold" data-a="hang" hidden>Hang it</button></div><div class="pal">${p.pal.map((c, i) => `<button data-c="${i}" style="--c:${c};color:${lum(rgb(c)) > 140 ? '#3a1d17' : '#fff'}" aria-label="Colour ${i + 1}">${i + 1}<em><i></i></em></button>`).join('')}</div></div>`;
     const paper = box.querySelector('.paper'), cv = paper.firstChild, g = cv.getContext('2d'), palBox = box.querySelector('.pal'), dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -96,8 +96,7 @@
       if (!left[col]) { store(); api.save(); if (left.every(v => !v)) finish(); else { api.snd.play('gem_colour', .35); let c = col; while (!left[c]) c = (c + 1) % left.length; pick(c); } }
       return n.length;
     }
-    function region(i) { const seen = new Set([i]), out = [], q = [i]; while (q.length) { const c = q.pop(); out.push(c); const x = c % W; for (const n of [x ? c - 1 : -1, x < W - 1 ? c + 1 : -1, c - W, c + W]) if (n >= 0 && n < cells.length && !seen.has(n) && cells[n] === cells[i] && !done[n]) { seen.add(n); q.push(n); } } return out; }
-    const around = (x, y) => { const r = tool === 'three' ? 1 : 0, out = []; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (x + i >= 0 && x + i < W && y + j >= 0 && y + j < H) out.push((y + j) * W + x + i); return out; };
+    const around = (x, y) => [y * W + x];
     const finish = () => {
       art.done = true; art.b = ''; const c = api.finish(p.id, p.set); api.snd.play('gem_picture', .5); api.save(); whole(); marks();
       const o = document.createElement('div'); o.className = 'over'; o.innerHTML = `<div class="thumb" style="width:min(70vw,280px)"></div><h2>${p.name} is finished</h2><p>It hangs in the bistro now. +${c}</p><button class="btn gold">Lovely</button>`; o.querySelector('.thumb').append(X.image(p)); setTimeout(() => { if (alive) box.append(o); }, 900); o.querySelector('button').onclick = e => { e.stopPropagation(); o.remove(); };
@@ -109,7 +108,7 @@
     const gesture = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
     let two = null, mode = '', start = null, last = null;
     const line = (a, b) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / z * 2)), set = new Set(); for (let i = 0; i <= n; i++) { const c = cell([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); if (c) around(c[0], c[1]).forEach(v => set.add(v)); } put([...set]); };
-    const begin = () => { mode = 'draw'; if (tool !== 'fill' && start) line(start, start); };
+    const begin = () => { mode = 'draw'; if (start) line(start, start); };
     paper.onpointerdown = e => {
       api.snd.unlock(); const q = local(e); pts.set(e.pointerId, q); try { paper.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone */ }
       if (pts.size === 1) { start = last = q; mode = tool === 'hand' || art.done || e.button === 2 || e.button === 1 ? 'pan' : 'wait'; if (e.pointerType === 'mouse' && mode === 'wait') { const c = cell(q); if (c && cells[c[1] * W + c[0]] === col) begin(); } }
@@ -120,13 +119,13 @@
       if (pts.size >= 2 && two) { const n = gesture(); tx += n.x - two.x; ty += n.y - two.y; zoom(n.x, n.y, n.d / Math.max(1, two.d)); two = n; return; }
       if (mode === 'pan') { tx += q[0] - last[0]; ty += q[1] - last[1]; last = q; return clamp(); }
       if (mode === 'wait' && Math.hypot(q[0] - start[0], q[1] - start[1]) > 6) begin();
-      if (mode === 'draw' && tool !== 'fill') line(last, q); last = q;
+      if (mode === 'draw') line(last, q); last = q;
     };
     const up = e => {
       if (!pts.delete(e.pointerId)) return;
-      if (e.type === 'pointerup' && start && (mode === 'wait' || mode === 'draw' && tool === 'fill')) { // a tap
+      if (e.type === 'pointerup' && start && mode === 'wait') { // a tap
         const c = cell(start), i = c ? c[1] * W + c[0] : -1;
-        if (i >= 0 && !done[i]) { if (cells[i] !== col) pick(cells[i]); else put(tool === 'fill' ? region(i) : around(c[0], c[1])); }
+        if (i >= 0 && !done[i]) { if (cells[i] !== col) pick(cells[i]); else put(around(c[0], c[1])); }
       }
       if (!pts.size) { if (!art.done) store(); two = null; mode = ''; start = null; } else { two = null; mode = 'none'; }
     };

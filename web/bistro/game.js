@@ -65,14 +65,43 @@
   }
   function goTo(p) { const prev = S.place; RS.leave(); S.place = p; const low = p === 'garden' || p === 'room'; $('#app').classList.toggle('inroom', p === 'room'); $('#roombar').hidden = $('#plate').hidden = p !== 'room'; S.fx = []; $('#floats').textContent = ''; $('#seeds').hidden = p !== 'garden'; if (p === 'garden') { seeds(); if (prev !== 'garden') SND.play('gate', .15); } S.bottom = Math.ceil((66 + (low ? 74 : 0) + safeB()) / S.k); if (p === 'room') RS.enter(); syncAmb(); shown = ''; hud(); }
   const safeB = () => parseFloat(getComputedStyle($('#nav')).paddingBottom) || 0;
-  let seedSig = '';
+  let seedSig = '', seedListSig = '', dragBar = null, barDragged = false;
   function seeds() {
-    const sig = s.seed + s.level + JSON.stringify(s.veg); if (sig === seedSig || pressing) return; seedSig = sig;
-    const box = $('#seeds'), x = box.scrollLeft, next = keys(D.CROPS).find(c => D.CROPS[c].level > s.level);
-    box.innerHTML = C.crops(s).map(c => `<button data-c="${c}" class="${c === s.seed ? 'on' : ''}" aria-label="Plant ${D.CROPS[c].name}">${ic('i_' + c, 2)}<span>${D.CROPS[c].name}</span><sup>${s.veg[c] || 0}</sup></button>`).join('') + (next ? `<button disabled style="opacity:.6">${ic('i_padlock', 2)}<span>Level ${D.CROPS[next].level}</span></button>` : '');
-    box.scrollLeft = x;
+    const crops = C.crops(s), next = keys(D.CROPS).find(c => D.CROPS[c].level > s.level);
+    const listSig = crops.join(',') + '|' + (next || '');
+    const sig = s.seed + '|' + listSig + '|' + JSON.stringify(s.veg); if (sig === seedSig || pressing) return; seedSig = sig;
+    const box = $('#seeds');
+    if (listSig !== seedListSig) {
+      seedListSig = listSig; const x = box.scrollLeft;
+      box.innerHTML = crops.map(c => `<button data-c="${c}" class="${c === s.seed ? 'on' : ''}" aria-label="Plant ${D.CROPS[c].name}">${ic('i_' + c, 2)}<span>${D.CROPS[c].name}</span><sup>${s.veg[c] || 0}</sup></button>`).join('') + (next ? `<button disabled style="opacity:.6">${ic('i_padlock', 2)}<span>Level ${D.CROPS[next].level}</span></button>` : '');
+      box.scrollLeft = x;
+    } else {
+      box.querySelectorAll('button[data-c]').forEach(b => {
+        const c = b.dataset.c; b.classList.toggle('on', c === s.seed);
+        const sup = b.querySelector('sup'); const v = String(s.veg[c] || 0); if (sup && sup.textContent !== v) sup.textContent = v;
+      });
+    }
   }
-  $('#seeds').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { s.seed = b.dataset.c; SND.play('pop', .3); seeds(); } });
+  $('#seeds').addEventListener('click', e => { if (barDragged) { barDragged = false; return; } const b = e.target.closest('[data-c]'); if (b) { s.seed = b.dataset.c; SND.play('pop', .3); b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); seeds(); } });
+  const HBAR = '#seeds, #roombar, .tabs, .pal';
+  addEventListener('wheel', e => {
+    const bar = e.target.closest && e.target.closest(HBAR); if (!bar || bar.scrollWidth <= bar.clientWidth) return;
+    if (Math.abs(e.deltaY) >= Math.abs(e.deltaX) && e.deltaY) { bar.scrollLeft += e.deltaY; e.preventDefault(); }
+  }, { passive: false });
+  addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const bar = e.target.closest && e.target.closest(HBAR); if (!bar || bar.scrollWidth <= bar.clientWidth) return;
+    dragBar = { bar, x: e.clientX, sl: bar.scrollLeft, moved: false };
+  }, true);
+  addEventListener('pointermove', e => {
+    if (!dragBar) return; const dx = e.clientX - dragBar.x;
+    if (!dragBar.moved && Math.abs(dx) > 5) dragBar.moved = true;
+    if (dragBar.moved) { dragBar.bar.scrollLeft = dragBar.sl - dx; }
+  }, true);
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => {
+    if (!dragBar) return; if (dragBar.moved) { barDragged = true; setTimeout(() => { barDragged = false; }, 0); } dragBar = null;
+  }, true);
+  addEventListener('click', e => { if (barDragged && e.target.closest && e.target.closest(HBAR)) { e.preventDefault(); e.stopPropagation(); barDragged = false; } }, true);
 
   // ---- sheets ----
   const VIEW = {};
@@ -136,13 +165,13 @@
   }
   VIEW.rush = () => {
     const r = s.rush, o = r.on, g = rushPick = Math.max(1, Math.min(r.grade, rushPick || r.grade)), p = C.rushPlan(s, g), wait = r.at - Date.now(), have = C.dishes(s).filter(d => s.stock[d] > 0).length, all = C.dishes(s).length;
-    if (o) return ['Rush hour', `<div class="center">${pigEl('cuy', 'happy')}<p>Guests are coming in. Serve them before they lose patience.</p>${btn('close', 'Back to work', false, 'wide')}</div>`];
+    if (o) return ['Rush hour', `<div class="center">${pigEl(s.staff.ned ? 'ned' : 'kuki', 'happy')}<p>Guests are coming in. Serve them before they lose patience.</p>${btn('close', 'Back to work', false, 'wide')}</div>`];
     return ['Rush hour', `<p>Many guests, less patience, and they order anything on the menu. Nothing is lost when it goes wrong.</p>
       <div class="card grade">${btn('grade:-1', '-', g <= 1, 'plain')}<div class="t"><b>Grade ${g}</b>${rushStars(r.best[g] || 0)}</div>${btn('grade:1', '+', g >= r.grade, 'plain')}</div>
       <div class="list" style="margin-top:8px">${p.need.map((n, i) => `<div class="card">${rushStars(i + 1)}<div class="t"><span>Serve ${n} of ${p.n}</span></div><b>${coin(p.pay[i])}</b></div>`).join('')}</div>
       <p style="margin:10px 0">On the counter: ${have} of ${all} dishes. ${have < all * .6 ? 'Cook a few of each first, it helps a lot.' : 'Well prepared!'}</p>${btn('rush', wait > 0 ? 'Rest for ' + mmss(wait) : 'Open the doors', wait > 0, 'gold wide')}${g === r.grade && g < D.RUSH.grades ? `<p style="margin-top:8px;font-size:14px">${D.RUSH.pass} stars open grade ${g + 1}.</p>` : ''}`];
   };
-  VIEW.rushEnd = e => ['Rush hour', `<div class="center">${pigEl(e.stars ? 'cuy' : 'kuki', e.stars ? 'happy' : 'idle')}<div class="big">${rushStars(e.stars)}</div><p>${e.ok} of ${e.n} guests went home happy.</p>${e.coins ? `<div class="big">${ic('i_clover', 2)} +${fmt(e.coins)}</div>` : '<p>Fill the counter with different dishes and try again in a minute.</p>'}${e.up ? `<p>Grade ${e.grade + 1} is open.</p>` : ''}${btn('close', e.stars ? 'Lovely' : 'All right', false, 'wide')}</div>`];
+  VIEW.rushEnd = e => ['Rush hour', `<div class="center">${pigEl(e.stars ? (s.staff.ned ? 'ned' : 'kuki') : 'kuki', e.stars ? 'happy' : 'idle')}<div class="big">${rushStars(e.stars)}</div><p>${e.ok} of ${e.n} guests went home happy.</p>${e.coins ? `<div class="big">${ic('i_clover', 2)} +${fmt(e.coins)}</div>` : '<p>Fill the counter with different dishes and try again in a minute.</p>'}${e.up ? `<p>Grade ${e.grade + 1} is open.</p>` : ''}${btn('close', e.stars ? 'Lovely' : 'All right', false, 'wide')}</div>`];
 
   // a countdown that ticks by itself (see tick)
   const left = (id, short) => { const t = C.countdown(C.waitFor(s, id, Date.now())); return short ? t.split(' ').slice(0, 2).join(' ') : t; }, until = (id, short) => `<em class="until" data-pig="${id}" ${short ? 'data-short="1"' : ''}>${left(id, short)}</em>`, dateOf = id => new Date(C.arrival(s, id)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -170,7 +199,7 @@
   const stars = n => Array.from({ length: 5 }, (_, i) => `<i class="${i < n ? '' : 'dim'}">${ic('i_star', 1)}</i>`).join('');
   VIEW.shop = () => {
     const tabs = `<div class="tabs">${[['staff', 'Pigs'], ['room', 'Rooms'], ['decor', 'Decor'], ['recipes', 'Recipes'], ['space', 'Space']].map(t => `<button data-act="tab:${t[0]}" class="${shopTab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`;
-    if (shopTab === 'staff') return ['Shop', tabs + '<div class="list">' + keys(D.STAFF).map(id => { const p = D.STAFF[id], lv = s.staff[id] || 0, mine = C.team(s).includes(id), days = !mine && C.waitFor(s, id, Date.now()), no = s.level < p.level && (mine || !D.ARRIVALS[id]), wait = !mine && C.nextPig(s) !== id ? D.STAFF[keys(D.STAFF)[keys(D.STAFF).indexOf(id) - 1]].name : ''; return `<div class="card ${no || wait ? 'off' : ''}">${mine ? `<button data-act="pig:${id}" aria-label="${p.name}">${pigEl(id)}</button>` : pigEl(id)}<div class="t"><b>${p.name}, ${p.job.toLowerCase()}</b><span>${days ? `Arrives in ${until(id)}<br>${dateOf(id)}${wait ? ', after ' + wait : ''}` : wait ? 'Comes after ' + wait : p.text}${lv ? '. Level ' + lv : ''}</span>${mine ? `<br><button class="link" data-act="pig:${id}">Feed and walk</button>` : ''}</div>${wait || days ? ic(days ? 'i_x_timer' : 'i_padlock', 2) : no ? `<span>Level ${p.level}</span>` : lv >= 3 ? '<span>Best</span>' : btn('hire:' + id, (mine ? 'Teach ' : 'Invite ') + coin(p.cost[lv]), s.coins < p.cost[lv], 'gold')}</div>`; }).join('') + '</div>'];
+    if (shopTab === 'staff') return ['Shop', tabs + '<div class="list">' + keys(D.STAFF).map(id => { const p = D.STAFF[id], lv = s.staff[id] || 0, mine = C.team(s).includes(id), days = !mine && C.waitFor(s, id, Date.now()), no = s.level < p.level && (mine || !D.ARRIVALS[id]), wait = !mine && C.nextPig(s) !== id ? D.STAFF[keys(D.STAFF)[keys(D.STAFF).indexOf(id) - 1]].name : '', info = days ? `Arrives in ${until(id)}<br>${dateOf(id)}${wait ? ', after ' + wait : ''}` : wait ? 'Comes after ' + wait : lv >= 3 ? `Level 3/3 (Master). ${p.steps ? p.steps[2] : p.text}` : lv > 0 ? `Level ${lv}/3. Next: ${p.steps ? p.steps[lv] : p.text}` : (p.steps ? p.steps[0] : p.text), label = lv === 0 ? (id === 'kuki' ? 'Teach ' : 'Invite ') : `Lv ${lv + 1} `; return `<div class="card ${no || wait ? 'off' : ''}">${mine ? `<button data-act="pig:${id}" aria-label="${p.name}">${pigEl(id)}</button>` : pigEl(id)}<div class="t"><b>${p.name}, ${p.job.toLowerCase()}</b><span>${info}</span>${mine ? `<br><button class="link" data-act="pig:${id}">Feed and walk</button>` : ''}</div>${wait || days ? ic(days ? 'i_x_timer' : 'i_padlock', 2) : no ? `<span>Level ${p.level}</span>` : lv >= 3 ? '<span>Master</span>' : btn('hire:' + id, label + coin(p.cost[lv]), s.coins < p.cost[lv], 'gold')}</div>`; }).join('') + '</div>'];
     if (shopTab === 'room') return ['Shop', tabs + roomShop()];
     if (shopTab === 'recipes') return ['Shop', tabs + recipeShop()];
     if (shopTab === 'space') { const i = C.nextPlot(s), t = s.tables.findIndex(x => !x.open); return ['Shop', tabs + '<div class="list">' + [[ic('bed', 1), 'Garden bed', i < 0 ? 'All 12 beds are yours' : `You have ${i} of 12`, 'plot', i < 0 ? null : D.PLOT_COST[i], 1], [ic(s.decor.table, 1.5), 'Table', t < 0 ? 'All 6 tables are yours' : `You have ${t} of 6`, 'table', t < 0 ? null : D.TABLE_COST[t], t < 0 ? 1 : D.TABLE_LEVEL[t]]].map(r => `<div class="card">${r[0]}<div class="t"><b>${r[1]}</b><span>${r[2]}</span></div>${r[4] == null ? '' : s.level < r[5] ? `<span>Level ${r[5]}</span>` : btn('buy:' + r[3], coin(r[4]), s.coins < r[4], 'gold')}</div>`).join('') + '</div>']; }
@@ -203,19 +232,19 @@
   VIEW.help = () => ['How to play', `<div class="list">${[['i_carrot', 'Garden', 'Pick a seed below, then tap or swipe over the beds. Swipe again to harvest. Seeds are free. Carry a pig anywhere on the grass and it stays there.'], ['dish_carrot_soup', 'Kitchen', 'Tap a station and choose a dish. Stop the marker on the gold three times: a good batch is ready sooner, a perfect one gives three portions instead of two. Tapping a station while it cooks speeds it up.'], ['i_heart', 'Bistro', 'Tap a guest when the bubble turns green. Serve quickly for a bigger tip, a favourite dish pays half as much again. Cook a dish often to earn recipe stars in the shop. When nobody touches the game for ten minutes, fewer guests come.'], ['i_x_timer', 'Rush hour', 'From level 4 you can open the doors for a crowd. Prepare different dishes first. Three stars pay best, two stars open the next grade.'], ['i_pig_head', 'Pigs', 'Kuki is here from the start. Ned comes next, then James, Glen and Racuch, each on their own day. The countdown is at the top. Tap a walking pig to pet it.'], ['i_music_note', 'Music', 'Tap the note at the top or any player in a room. Collect records, choose a player, and the pigs dance to it.'], ['i_lamp', 'Light', 'Tap a lamp, a candle or a fireplace to switch it on or off. New lamps are in the shop.'], ['i_bed', 'Rooms', 'Every pig has a room. Tap the pig to pet it, throw a ball, grant wishes. Decorate moves the furniture. A cosy room makes the pig work faster.'], ['i_album_book', 'Crystals', 'Every number is a colour. Drag to lay crystals, use two fingers to zoom. Tap another number to switch to it.']].map(r => `<div class="card">${ic(r[0], 2)}<div class="t"><b>${r[1]}</b><span>${r[2]}</span></div></div>`).join('')}</div>`];
   VIEW.reset = () => ['Start again?', `<p>This erases the bistro, the guest book and all your pictures on this phone.</p><div class="row" style="margin-top:14px">${btn('close', 'Keep my bistro')}${btn('erase', 'Erase everything', false, 'plain')}</div>`];
   VIEW.backup = () => ['Move the game', `<p>Copy this code and paste it on the other phone.</p><textarea id="code" style="width:100%;height:92px;margin:8px 0;font:16px monospace;user-select:text;-webkit-user-select:text">${btoa(unescape(encodeURIComponent(JSON.stringify(s))))}</textarea><div class="row">${btn('copy', 'Copy code')}${btn('paste', 'Load pasted code', false, 'plain')}</div>`];
-  VIEW.level = l => { const nd = keys(D.DISHES).filter(d => D.DISHES[d].level === l), nc = keys(D.CROPS).filter(c => D.CROPS[c].level === l), ns = keys(D.STAFF).filter(k => D.STAFF[k].level === l && !D.ARRIVALS[k]); return ['Level ' + l, `<div class="center">${pigEl('cuy', 'pop')}<p>The bistro is getting famous.</p><div class="list" style="width:100%">${l === D.RUSH.level ? `<div class="card">${ic('i_x_timer', 2)}<div class="t"><b>Rush hour</b><span>Start it in the bistro when the counter is full</span></div></div>` : ''}${l > D.FAME.from ? `<div class="card">${ic('i_heart', 2)}<div class="t"><b>${D.FAME.charm} more charm</b><span>The town talks about you: more guests, bigger tips</span></div></div>` : ''}${nd.map(d => `<div class="card">${ic('dish_' + d, 2)}<div class="t"><b>${D.DISHES[d].name}</b><span>New recipe: ${D.STATIONS[D.DISHES[d].at].name.toLowerCase()}</span></div></div>`).join('')}${nc.map(c => `<div class="card">${ic('i_' + c, 2)}<div class="t"><b>${D.CROPS[c].name}</b><span>New seed in the garden</span></div></div>`).join('')}${ns.map(k => `<div class="card">${pigEl(k)}<div class="t"><b>${D.STAFF[k].name}</b><span>${k === 'kuki' ? 'Ready to learn gardening' : 'Would like to move in'}. See Shop, Pigs.</span></div></div>`).join('')}</div>${btn('close', 'Lovely', false, 'wide')}</div>`]; };
+  VIEW.level = l => { const nd = keys(D.DISHES).filter(d => D.DISHES[d].level === l), nc = keys(D.CROPS).filter(c => D.CROPS[c].level === l), ns = keys(D.STAFF).filter(k => D.STAFF[k].level === l && !D.ARRIVALS[k]); return ['Level ' + l, `<div class="center">${pigEl(s.staff.ned ? 'ned' : 'kuki', 'pop')}<p>The bistro is getting famous.</p><div class="list" style="width:100%">${l === D.RUSH.level ? `<div class="card">${ic('i_x_timer', 2)}<div class="t"><b>Rush hour</b><span>Start it in the bistro when the counter is full</span></div></div>` : ''}${l > D.FAME.from ? `<div class="card">${ic('i_heart', 2)}<div class="t"><b>${D.FAME.charm} more charm</b><span>The town talks about you: more guests, bigger tips</span></div></div>` : ''}${nd.map(d => `<div class="card">${ic('dish_' + d, 2)}<div class="t"><b>${D.DISHES[d].name}</b><span>New recipe: ${D.STATIONS[D.DISHES[d].at].name.toLowerCase()}</span></div></div>`).join('')}${nc.map(c => `<div class="card">${ic('i_' + c, 2)}<div class="t"><b>${D.CROPS[c].name}</b><span>New seed in the garden</span></div></div>`).join('')}${ns.map(k => `<div class="card">${pigEl(k)}<div class="t"><b>${D.STAFF[k].name}</b><span>${k === 'kuki' ? 'Ready to learn gardening' : 'Would like to move in'}. See Shop, Pigs.</span></div></div>`).join('')}</div>${btn('close', 'Lovely', false, 'wide')}</div>`]; };
   VIEW.away = c => ['Welcome back', `<div class="center">${pigEl('james', 'happy')}<p>Your helpers kept the bistro open.</p><div class="big">${ic('i_clover', 2)} +${fmt(c)}</div>${btn('close', 'Thank you', false, 'wide')}</div>`];
 
   const ACT = {
     mus(k) { const m = s.music; if (k === 'play') { s.settings.music = !s.settings.music; playerSfx(m.player, !s.settings.music); } else if (k === 'shuffle' || k === 'repeat') m[k] = !m[k]; else { m.rec = C.nextRecord(s, k === 'next' ? 1 : -1); shelf = D.RECORDS[m.rec].series; s.settings.music = true; playerSfx(m.player, false); } SND.apply(); },
     rec(k) { const had = s.records[k]; if (!had && !C.buyRecord(s, k)) { SND.play('ui_no', .25); return; } if (!had) { toast('New record: ' + D.RECORDS[k].name, 'rec_' + k); SND.play('buy', .4); } s.music.rec = k; s.settings.music = true; playerSfx(s.music.player, false); SND.apply(); },
     player(p) { s.music.player = p; s.settings.music = true; playerSfx(p, false); SND.apply(); }, shelf(k) { shelf = k; }, shopMusic() { shopTab = 'room'; roomTab = 'music'; if (!sheet) return; open('shop'); return true; },
-    close, cook(d) { if (C.cook(s, d, Date.now())) { const at = D.DISHES[d].at; S.act.cook = { at, t: S.time() }; SND.play(at === 'pot' ? 'pot' : at === 'oven' ? 'oven' : 'chop', .35); syncAmb(); if (s.settings.hand) { startPrep(d, s.stations[at].jobs.slice(-1)[0]); return true; } if (C.whyNot(s, d) === 'busy') close(); } else SND.play('ui_no', .25); },
+    close, go(p) { close(); goTo(p); return true; }, cook(d) { if (C.cook(s, d, Date.now())) { const at = D.DISHES[d].at; S.act.cook = { at, t: S.time() }; SND.play(at === 'pot' ? 'pot' : at === 'oven' ? 'oven' : 'chop', .35); syncAmb(); if (s.settings.hand) { startPrep(d, s.stations[at].jobs.slice(-1)[0]); return true; } if (C.whyNot(s, d) === 'busy') close(); } else SND.play('ui_no', .25); },
     grade(n) { rushPick += +n; }, rush() { if (C.startRush(s, rushPick)) { close(); goTo('bistro'); SND.play('game_start', .35); buzz(30); toast('The doors are open!', 'i_heart'); return true; } else SND.play('ui_no', .25); },
     station(k) { open('station', k); return true; }, hand() { s.settings.hand = !s.settings.hand; SND.play(s.settings.hand ? 'ui_switch_on' : 'ui_switch_off', .25); },
     upgrade(a) { if (C.upgradeStation(s, a)) { SND.play('buy', .4); toast('Station upgraded', 'i_upgrade_arrow'); } else SND.play('ui_no', .25); },
     tab(t) { shopTab = t; paint(true); }, decorTab(t) { decorTab = t; },
-    hire(id) { const had = s.staff[id]; if (C.hire(s, id)) { if (!had) { SND.play('pig_joins', .5); SND.duck(); } else SND.pig(id, 'happy', .35); toast(had ? D.STAFF[id].name + ' learned to work faster' : (id === 'kuki' ? 'Kuki looks after the garden now' : D.STAFF[id].name + ' joined the team'), 'i_heart'); if (!had && id !== 'kuki') C.setWalk(s, id, true); } else SND.play('ui_no', .25); },
+    hire(id) { const had = s.staff[id]; if (C.hire(s, id)) { if (!had) { SND.play('pig_joins', .5); SND.duck(); } else SND.pig(id, 'happy', .35); const msg = !had ? (id === 'kuki' ? 'Kuki looks after the garden now' : D.STAFF[id].name + ' joined the team') : (id === 'kuki' && s.staff[id] === 2 ? 'Kuki learned smart stock control!' : id === 'kuki' && s.staff[id] === 3 ? 'Kuki mastered the garden!' : D.STAFF[id].name + ' reached level ' + s.staff[id]); toast(msg, 'i_heart'); if (!had && id !== 'kuki') C.setWalk(s, id, true); } else SND.play('ui_no', .25); },
     update() { save(); window.DESKTOP.send('apply_update'); toast('Downloading the new version'); },
     present() { const p = C.openPresent(s, dayKey()); if (!p) return; SND.play('present_open', .45); open('present', p); return true; },
     trick(a) { const [id, t] = a.split('/'); if (window.WALKERS.away.includes(id)) { toast(D.STAFF[id].name + ' is out for a walk on your screen', 'i_pig_head'); return; } RS.id = id; close(); goTo('room'); if (RS.trick(id, t)) C.trick(s, id, t, pend); return true; },
@@ -268,7 +297,7 @@
       const t = s.tables[h.i];
       if (!t.open) { if (s.tables.findIndex(x => !x.open) !== h.i) return; if (C.buyTable(s)) { SND.note([523, 659]); toast('New table in the bistro', 'i_check'); } else toast(s.level < D.TABLE_LEVEL[h.i] ? 'Next table at level ' + D.TABLE_LEVEL[h.i] : 'A table costs ' + D.TABLE_COST[h.i], 'i_clover'); return; }
       if (t.phase === 'wait') { if (C.serve(s, h.i, pend)) return buzz(8); const d = D.DISHES[t.dish]; toast(C.pending(s, t.dish) ? d.name + ' is being made' : `${D.GUESTS[t.guest].name} would like ${d.name}. Tap Kitchen.`, 'dish_' + t.dish); return; }
-      if (t.phase !== 'empty') { SND.wheek(); S.burst(h.x, h.y, 'heart', 3); } else lampSwitch('candle', h.x, h.y);
+      if (t.phase !== 'empty') { SND.wheek(); S.burst(h.x, h.y, 'heart', 3); } else lampSwitch('candle_' + h.i, h.x, h.y);
       return;
     }
     if (h.type === 'counter') return open('counter');
@@ -278,7 +307,16 @@
     if (h.type === 'decor') { shopTab = 'decor'; open('shop'); }
   }
   function lampSwitch(slot, x, y) { if (s.dark[slot]) delete s.dark[slot]; else s.dark[slot] = 1; SND.play(s.dark[slot] ? 'ui_switch_off' : 'ui_switch_on', .25); if (!s.dark[slot]) S.burst(x, y, 'spark', 4); syncAmb(); save(); }
-  VIEW.counter = () => { const ds = keys(D.DISHES).filter(d => s.stock[d] > 0); return ['On the counter', ds.length ? '<div class="grid">' + ds.map(d => `<div class="card">${ic('dish_' + d, 2)}<b>${D.DISHES[d].name}</b><span>${s.stock[d]} portions</span></div>`).join('') + '</div>' : '<p>Nothing is ready yet. Cook something in the kitchen.</p>']; };
+  VIEW.counter = () => {
+    const want = {}; for (const t of s.tables) if (t.open && (t.phase === 'wait' || t.phase === 'in') && t.dish) want[t.dish] = (want[t.dish] || 0) + 1;
+    const ds = keys(D.DISHES).filter(d => s.stock[d] > 0).sort((a, b) => (want[b] || 0) - (want[a] || 0) || D.DISHES[b].level - D.DISHES[a].level);
+    if (!ds.length) return ['On the counter', `<p>Nothing is ready yet. Cook something in the kitchen.</p>${btn('go:kitchen', 'Go to Kitchen', false, 'wide')}`];
+    const total = ds.reduce((n, d) => n + s.stock[d], 0), fullN = ds.filter(d => s.stock[d] >= D.STOCK_CAP).length;
+    return ['On the counter', `<p style="margin-bottom:10px">${total} ${total === 1 ? 'portion' : 'portions'} ready across ${ds.length} ${ds.length === 1 ? 'dish' : 'dishes'} (max ${D.STOCK_CAP} per dish).${fullN ? ` <b>${fullN} ${fullN === 1 ? 'tray full' : 'trays full'}.</b>` : ''}</p><div class="list">` + ds.map(d => {
+      const n = s.stock[d], full = n >= D.STOCK_CAP, w = want[d] || 0;
+      return `<div class="card">${ic('dish_' + d, 2)}<div class="t"><b>${D.DISHES[d].name}</b>${C.stars(s, d) ? starRow(d) : ''}<span class="meter" style="width:100%;margin:4px 0"><em style="width:${Math.min(100, n / D.STOCK_CAP * 100)}%;background:${full ? '#ffd166' : 'var(--moss2)'}"></em></span><span>${w ? `<b style="display:inline;font-size:15px;color:#a1392a">${w} waiting</b> · ` : ''}Sells ${coin(Math.round(C.price(s, d)))}</span></div><b class="cap ${full ? 'full' : ''}">${full ? 'Full ' + n + '/' + D.STOCK_CAP : n + '/' + D.STOCK_CAP}</b></div>`;
+    }).join('') + `</div>${btn('go:kitchen', 'Cook in Kitchen', false, 'wide')}`];
+  };
   const cv = $('#scene');
   cv.addEventListener('pointerdown', e => { SND.unlock(); const [x, y] = at(e); if (S.place === 'room') return RS.down(e, x, y); const h = S.places[S.place].hit(x, y); drag = { mode: '', done: {} }; if (!h) return; if (h.type === 'plot') { drag.done[h.i] = 1; drag.mode = plot(h.i, true); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone */ } } else tapScene(h); });
   cv.addEventListener('pointermove', e => { if (S.place === 'room') return RS.move(e, ...at(e)); if (!drag || S.place !== 'garden') return; const [x, y] = at(e), h = S.places.garden.hit(x, y); if (h && h.type === 'plot' && !drag.done[h.i]) { drag.done[h.i] = 1; const m = plot(h.i, false); drag.mode = drag.mode || m; } });
@@ -336,7 +374,7 @@
     requestAnimationFrame(tick); const dt = Math.min(.1, (ms - last) / 1000 || 0); last = ms; const now = Date.now(); s.quiet = ms - touched > D.QUIET.after * 1000;
     const ev = C.tick(s, now).concat(pend); pend = []; events(ev); daily(dt);
     if ($('#full').hidden) { S.render(s, now, dt); window.WALKERS.tick(s, dt); RS.tick(s, dt); hud(); if (S.place === 'garden') seeds(); if (!sheet && queue.length && !s.rush.on) { const q = queue.shift(); if (q[0] === 'level') { SND.play('level_up', .5); SND.duck(); } else SND.play('goal', .4); open(q[0], q[1]); } }
-    tSheet += dt; if (sheet && tSheet > .5) { tSheet = 0; if ((sheet.name === 'station' || sheet.name === 'orders' || sheet.name === 'rush') && !pressing) paint(); }
+    tSheet += dt; if (sheet && tSheet > .5) { tSheet = 0; if ((sheet.name === 'station' || sheet.name === 'orders' || sheet.name === 'rush' || sheet.name === 'counter') && !pressing) paint(); }
     if (tSheet === 0 || !sheet) document.querySelectorAll('.until').forEach(e => { const t = left(e.dataset.pig, e.dataset.short); if (e.textContent !== t) e.textContent = t; }); if (sheet && sheet.name === 'music') musicBar();
     tSave += dt; if (tSave > 5) { tSave = 0; save(); }
   }

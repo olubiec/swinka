@@ -144,14 +144,14 @@ setTimeout(() => { console.error('timeout'); process.exit(1); }, 170000).unref()
   await p.tap('#full [data-p=chef]'); await wait(300); await shot('page'); await p.tap('[data-a=find]'); await wait(200); await shot('page-near');
   const mid = await p.$eval('.paper', e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await p.touchscreen.tap(...mid); await wait(100); assert.equal(await laid(), 1, 'a tap lays one crystal');
-  await p.tap('[data-tool=three]'); await touch('touchStart', [{ x: mid[0], y: mid[1] }]); for (let i = 1; i <= 8; i++) await touch('touchMove', [{ x: mid[0] + i * 12, y: mid[1] + i * 6 }]); await touch('touchEnd', []); const many = await laid(); assert(many > 1, 'a stroke lays more'); await shot('page-stroke');
+  await touch('touchStart', [{ x: mid[0], y: mid[1] }]); for (let i = 1; i <= 8; i++) await touch('touchMove', [{ x: mid[0] + i * 12, y: mid[1] + i * 6 }]); await touch('touchEnd', []); const many = await laid(); assert(many > 1, 'a stroke lays more'); await shot('page-stroke');
   await touch('touchStart', [{ x: 150, y: 400 }, { x: 250, y: 400 }]); await touch('touchMove', [{ x: 100, y: 380 }, { x: 300, y: 420 }]); await touch('touchEnd', []); assert.equal(await laid(), many, 'two fingers only zoom');
   await p.tap('[data-a=fit]'); const other = await ev(() => { const v = COLORING.view, i = v.cells.findIndex(c => c !== v.col); return [i, v.cells[i]]; });
   await p.touchscreen.tap(...await p.evaluate(i => COLORING.view.xy(i), other[0])); await wait(50); assert.equal(await ev(() => COLORING.view.col), other[1], 'tapping another number picks its colour'); assert.equal(await laid(), many);
   await p.tap('#full [data-a=back]'); await wait(100); await p.tap('#full [data-p=chef]'); assert.equal(await laid(), many, 'progress is kept'); await p.tap('#full [data-a=back]');
-  // a whole small picture with the fill tool
-  await p.tap('[data-t=small]'); await p.tap('#full [data-p=s_carrot]'); await p.tap('[data-tool=fill]'); await wait(100);
-  for (let i = 0; i < 160 && !(await ev(() => GAME.s.art.s_carrot.done)); i++) await p.touchscreen.tap(...await cell(true));
+  // a whole small picture with single 1 x 1 taps
+  await p.tap('[data-t=small]'); await p.tap('#full [data-p=s_carrot]'); await wait(100);
+  for (let i = 0; i < 700 && !(await ev(() => GAME.s.art.s_carrot.done)); i++) await p.touchscreen.tap(...await cell(true));
   assert(await ev(() => GAME.s.art.s_carrot.done && GAME.s.framed === 's_carrot'), 'picture finished and framed'); await wait(1100); await shot('page-done');
   await p.tap('.over .btn'); await p.tap('#full [data-a=back]'); await p.tap('#full [data-a=back]'); await wait(300); await shot('framed');
   // small games

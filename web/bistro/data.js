@@ -60,11 +60,11 @@
   D.XP_BASE = 14; D.XP_POW = 2;
   // The order is the order in which the pigs join: each one waits for the one before.
   D.STAFF = {
-    kuki: { name: 'Kuki', job: 'Gardener', text: 'Harvests ripe beds and plants again', about: 'Lives here from the first day.', level: 2, cost: [90, 1800, 12000], every: [6, 3.8, 2.2] },
-    ned: { name: 'Ned', job: 'Cook', text: 'Cooks what guests are asking for', about: 'Kuki\u2019s best friend. Never far away.', level: 4, cost: [260, 3500, 20000], every: [6, 4, 2.4] },
-    james: { name: 'James', job: 'Cashier', text: 'Bigger tips, and earns while you are away', about: 'Counts everything twice.', level: 5, cost: [100, 8000, 30000], tip: [0.15, 0.3, 0.5] },
-    glen: { name: 'Glen', job: 'Waiter', text: 'Carries dishes to the tables', about: 'Quick feet, quiet voice.', level: 6, cost: [100, 10000, 36000], every: [5, 3.2, 1.8] },
-    racuch: { name: 'Racuch', job: 'Host', text: 'More guests, and they wait longer', about: 'Knows every guest by name.', level: 7, cost: [100, 12000, 45000], host: [0.2, 0.4, 0.7] }
+    kuki: { name: 'Kuki', job: 'Gardener', text: 'Harvests ripe beds and plants again', steps: ['Harvests ripe beds and plants again (every 6 s)', 'Learns stock control: balances crops & caps at 99 (every 3.8 s)', 'Master gardener: prioritizes guest & party orders (every 2.2 s)'], about: 'Lives here from the first day.', level: 2, cost: [90, 1800, 12000], every: [6, 3.8, 2.2] },
+    ned: { name: 'Ned', job: 'Cook', text: 'Cooks what guests are asking for', steps: ['Cooks what guests are asking for (every 6 s)', 'Cooks faster and keeps the counter stocked (every 4 s)', 'Master chef: lightning-fast kitchen (every 2.4 s)'], about: 'Kuki\u2019s best friend. Never far away.', level: 4, cost: [260, 3500, 20000], every: [6, 4, 2.4] },
+    james: { name: 'James', job: 'Cashier', text: 'Bigger tips, and earns while you are away', steps: ['+15% tips, and earns while you are away', '+30% tips and better offline earnings', 'Master cashier: +50% tips and top offline pay'], about: 'Counts everything twice.', level: 5, cost: [100, 8000, 30000], tip: [0.15, 0.3, 0.5] },
+    glen: { name: 'Glen', job: 'Waiter', text: 'Carries dishes to the tables', steps: ['Carries dishes to waiting tables (every 5 s)', 'Quicker feet between tables (every 3.2 s)', 'Master waiter: serves almost at once (every 1.8 s)'], about: 'Quick feet, quiet voice.', level: 6, cost: [100, 10000, 36000], every: [5, 3.2, 1.8] },
+    racuch: { name: 'Racuch', job: 'Host', text: 'More guests, and they wait longer', steps: ['+20% more guests, and they wait longer', '+40% more guests and patience', 'Master host: +70% more guests and patience'], about: 'Knows every guest by name.', level: 7, cost: [100, 12000, 45000], host: [0.2, 0.4, 0.7] }
   };
   // Who comes when: real days since the first start of the game. The clock also runs while the game is closed, a pig waits
   // at the door until somebody opens, and nobody jumps the queue. Kuki and Ned are here from the start (Ned cooks from level 4).
@@ -114,7 +114,7 @@
     path: { name: 'Garden lamps', items: { lantern_garden_on: ['Lanterns', 0, 0], torch_on: ['Torches', 220, 3], lamp_post_on: ['Street lamps', 600, 4] } },
     yard: { name: 'Garden corner', items: { flowerbed_tulip: ['Tulip bed', 0, 0], bird_bath: ['Bird bath', 130, 2], brazier_on: ['Brazier', 260, 3], campfire_base: ['Campfire', 1500, 6] } }
   };
-  D.LAMP_SPOTS = ['hearth', 'corner', 'lights', 'candle', 'path', 'yard'];
+  D.LAMP_SPOTS = ['hearth', 'corner', 'lights', 'lights_0', 'lights_1', 'lights_2', 'candle', 'candle_0', 'candle_1', 'candle_2', 'candle_3', 'candle_4', 'candle_5', 'path', 'path_0', 'path_1', 'path_2', 'path_3', 'yard'];
   // How each lamp shines: c colour, r reach in pixels, k strength, f flicker (or pulse: a slow swell this fast),
   // to = colour it drifts to, cone = shade (light goes up and down) or fire (light goes into the room), warm = warms the whole place.
   D.LIGHTS = {
