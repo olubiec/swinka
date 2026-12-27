@@ -111,7 +111,7 @@ namespace Cuy.Core.Tests
         [Fact]
         public void T5_NewGame_NoTaskIsDue_UntilExplicitlyEnabledInTaskOverrides()
         {
-            var clock = new ManualClock(new DateTime(2026, 6, 15, 17, 30, 0, DateTimeKind.Utc)); // 19:30 local (+2)
+            var clock = new ManualClock(new DateTime(2026, 6, 15, 19, 30, 0, DateTimeKind.Local).ToUniversalTime()); // 19:30 in any time zone
             var dailyTask = new CareTaskDefinition
             {
                 Id = "veggies",
@@ -137,7 +137,7 @@ namespace Cuy.Core.Tests
         [Fact]
         public void T6_LegacySaveWithoutManualOptIn_PreservesExistingBehavior()
         {
-            var clock = new ManualClock(new DateTime(2026, 6, 15, 17, 30, 0, DateTimeKind.Utc));
+            var clock = new ManualClock(new DateTime(2026, 6, 15, 19, 30, 0, DateTimeKind.Local).ToUniversalTime());
             var dailyTask = new CareTaskDefinition
             {
                 Id = "veggies",

@@ -159,7 +159,7 @@ namespace Cuy.Core.Tests
                 Assert.Equal(20, special.DiscountPercent);
             }
 
-            pet.AddClovers(100);
+            pet.AddClovers(view.Specials[0].DiscountedPrice); // the offer depends on the day
             int cloversBefore = pet.State.Clovers;
             var buyRes = pet.BuySpecial(0);
 

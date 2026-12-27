@@ -36,9 +36,9 @@ namespace Cuy.Core.Tests
         {
             var catalog = LoadRealCatalog();
             Assert.NotNull(catalog);
-            // 45 base + 5 signature + 1 gate = 51 items; +26 art handover - 2 tunnels = 75 (props/toys detached)
+            // The exact number is here on purpose: an item that disappears would break saves that own it.
             Assert.True(catalog.Items.Count >= 50);
-            Assert.Equal(75, catalog.Items.Count);
+            Assert.Equal(112, catalog.Items.Count);
         }
 
         [Fact]

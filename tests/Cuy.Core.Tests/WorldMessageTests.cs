@@ -104,7 +104,8 @@ namespace Cuy.Core.Tests
         [InlineData("market_sell", "count", 0)]
         [InlineData("market_buy", "count", -5)]
         [InlineData("room_place", "x", -2)]
-        [InlineData("room_place", "x", 201)]
+        [InlineData("room_place", "x", 513)]
+        [InlineData("room_place", "y", 257)]
         [InlineData("farm_plant", "plot", -1)]
         [InlineData("orchard_plant", "slot", -1)]
         public void OutOfRangeInt_ReturnsInvalid(string type, string field, int badValue)

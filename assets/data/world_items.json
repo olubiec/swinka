@@ -751,7 +751,7 @@
     "sprite_h": 3,
     "price": 15,
     "comfort": 0,
-    "layer": "floor",
+    "layer": "wall",
     "icon": "lamp_arc"
   },
   {
@@ -1043,7 +1043,7 @@
     "price": 0,
     "comfort": 4,
     "layer": "floor",
-    "icon": "tunnel",
+    "icon": "hide",
     "fixture": true
   },
   {
@@ -1186,7 +1186,7 @@
     "price": 0,
     "comfort": 2,
     "layer": "floor",
-    "icon": "tunnel_playground"
+    "icon": "hide"
   },
   {
     "id": "stall_veg",

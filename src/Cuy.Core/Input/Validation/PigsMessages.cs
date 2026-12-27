@@ -6,7 +6,7 @@ namespace Cuy.Core.Input.Validation
     {
         public IEnumerable<MessageRule> Rules => new[]
         {
-            new MessageRule("pigs.desktopPet", FieldRule.Id("pigId"), FieldRule.Bool("on"))
+            new MessageRule("pigs.desktopPet", FieldRule.Id("pigId"), FieldRule.Bool("on")).Strict()
         };
     }
 }

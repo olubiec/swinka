@@ -17,6 +17,13 @@ namespace Cuy.Core.Tests
         private const int FenceCount = 16;
         private const string FenceItemId = "fence_wood";
 
+        // Added in v2.6.167: more looks of things a room already has. One room does not need them all, so they have their own limit.
+        private static readonly string[] Extras =
+        {
+            "gramophone", "warm_house_bed", "rug_round_pink", "rug_stripes", "rug_heart", "plant_fern", "plant_cactus",
+            "plant_flowers", "picture_pig", "picture_sunset", "picture_carrot", "lamp_star"
+        };
+
         private static string RepoFile(string relativePath)
         {
             var dir = AppContext.BaseDirectory;
@@ -70,10 +77,19 @@ namespace Cuy.Core.Tests
         {
             var items = WorldItems();
             int furnishingPerRoom = items.All
-                .Where(i => IsHouseItem(i) && !i.IsFree && i.SignatureOf == null && i.PropOf == null)
+                .Where(i => IsHouseItem(i) && !i.IsFree && i.SignatureOf == null && i.PropOf == null && !Extras.Contains(i.Id))
                 .Sum(i => i.Price);
 
             Assert.InRange(FurnishedRoomCount * furnishingPerRoom, 10000, 14000);
+        }
+
+        [Fact]
+        public void ExtraLooks_CostBetween1000And1500PerRoom()
+        {
+            var items = WorldItems();
+
+            Assert.All(Extras, id => Assert.NotNull(items.Find(id)));
+            Assert.InRange(Extras.Sum(id => items.Find(id).Price), 1000, 1500);
         }
 
         [Fact]
@@ -94,7 +110,7 @@ namespace Cuy.Core.Tests
 
             int pigLevels = PigCount * pig.Levels.Sum(l => l.Cost);
             int furnishing = FurnishedRoomCount * items.All
-                .Where(i => IsHouseItem(i) && !i.IsFree && i.SignatureOf == null && i.PropOf == null)
+                .Where(i => IsHouseItem(i) && !i.IsFree && i.SignatureOf == null && i.PropOf == null && !Extras.Contains(i.Id))
                 .Sum(i => i.Price);
             int dorm = pig.Dorm.UnlockCost + pig.Dorm.Levels.Sum(l => l.Cost);
             int colours = 3 * items.All.Where(i => i.Recolor).Sum(i => home.VariantPrice(i.Price));

@@ -22,6 +22,15 @@ namespace Cuy.Core.Input
             Type = type;
             Fields = fields ?? Array.Empty<FieldRule>();
         }
+
+        /// <summary>A strict message with a field that is not listed is invalid.</summary>
+        public bool IsStrict { get; private set; }
+
+        public MessageRule Strict()
+        {
+            IsStrict = true;
+            return this;
+        }
     }
 
     public enum FieldKind
@@ -65,7 +74,7 @@ namespace Cuy.Core.Input
             => new FieldRule(name, FieldKind.Bool, required);
 
         public static FieldRule Id(string name, bool required = true)
-            => new FieldRule(name, FieldKind.Id, required, maxLen: 128);
+            => new FieldRule(name, FieldKind.Id, required, maxLen: 64);
 
         public string Validate(JObject message)
         {

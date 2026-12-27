@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Newtonsoft.Json.Linq;
 
@@ -146,6 +147,15 @@ namespace Cuy.Core.Input
                 string error = field.Validate(message);
                 if (error != null)
                     return ValidationResult.Invalid(error);
+            }
+
+            if (rule.IsStrict)
+            {
+                foreach (var property in message.Properties())
+                {
+                    if (property.Name != "type" && !rule.Fields.Any(f => f.Name == property.Name))
+                        return ValidationResult.Invalid($"Field '{property.Name}' is not allowed.");
+                }
             }
 
             return ValidationResult.Ok;
