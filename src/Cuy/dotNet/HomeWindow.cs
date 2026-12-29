@@ -663,30 +663,26 @@ namespace Cuy
 
         public static void PostToPage(object payload)
         {
-            if (_instance == null || _instance.IsDisposed || !_instance._isWebViewReady || _instance._webView?.CoreWebView2 == null)
+            var window = _instance;
+            if (window == null || window.IsDisposed || !window.IsHandleCreated)
             {
                 return;
             }
 
             try
             {
-                string json = JsonConvert.SerializeObject(payload);
-                if (_instance.InvokeRequired)
+                // WebView2 may only be touched on the UI thread, even to ask whether it is there.
+                if (window.InvokeRequired)
                 {
-                    _instance.Invoke((Action)(() =>
-                    {
-                        try { _instance._webView.CoreWebView2.PostWebMessageAsJson(json); }
-                        catch (Exception ex) { BrainController.Log("[HomeWindow] PostToPage Invoke error: " + ex.Message); }
-                    }));
+                    window.BeginInvoke(new Action(() => PostToPage(payload)));
+                    return;
                 }
-                else
-                {
-                    _instance._webView.CoreWebView2.PostWebMessageAsJson(json);
-                }
+                if (!window._isWebViewReady || window._webView?.CoreWebView2 == null) return;
+                window._webView.CoreWebView2.PostWebMessageAsJson(JsonConvert.SerializeObject(payload));
             }
             catch (Exception ex)
             {
-                BrainController.Log("[HomeWindow] PostToPage serialize error: " + ex.Message);
+                BrainController.Log("[HomeWindow] PostToPage error: " + ex.Message);
             }
         }
 

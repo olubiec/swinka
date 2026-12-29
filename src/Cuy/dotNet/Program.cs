@@ -366,7 +366,7 @@ namespace Cuy
             catch (Exception ex) { BrainController.Log("[WARN] Program.Main: " + ex.Message); }
         }
 
-        private static void RunOnUiThread(Action action)
+        internal static void RunOnUiThread(Action action)
         {
             try
             {

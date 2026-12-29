@@ -28,9 +28,11 @@ namespace Cuy.Features
         public static void StartBackgroundCheck()
         {
             if (_bgUpdateTimer != null) return;
-            _bgUpdateTimer = new System.Threading.Timer(_ =>
+            _bgUpdateTimer = new System.Threading.Timer(async _ =>
             {
-                _ = RunUpdateCheckAsync(clearCache: false, notifyToastIfAvailable: true);
+                await RunUpdateCheckAsync(clearCache: false, notifyToastIfAvailable: true);
+                // Right after the computer starts there is often no network yet: try again soon, not in four hours.
+                if (_updateStatus == "error") _bgUpdateTimer.Change(TimeSpan.FromMinutes(5), TimeSpan.FromHours(4));
             }, null, TimeSpan.FromSeconds(15), TimeSpan.FromHours(4));
         }
 
@@ -75,7 +77,10 @@ namespace Cuy.Features
                                 notes = _updateNotes
                             });
 #if !DEBUG
-                            if (!string.IsNullOrEmpty(_updateDownloadUrl) && !_updateDownloading)
+                            // Once per version by itself. If installing fails, Cuy must not restart over and over;
+                            // the Update button still works.
+                            if (!string.IsNullOrEmpty(_updateDownloadUrl) && !_updateDownloading
+                                && Cuy.Core.Platform.UpdateChecker.ClaimAutoUpdate(_updateVersion, AttemptFile))
                             {
                                 BrainController.Log($"[Settings] Auto-updating to {_updateVersion}...");
                                 StartAutoOrManualUpdate();
@@ -162,14 +167,15 @@ namespace Cuy.Features
                     _updateStatus = "applying";
                     HomeWindow.NotifyStateChanged();
 
-                    bool started = Cuy.Platform.UpdateApplier.ApplyAndRestart(zipPath, AppDomain.CurrentDomain.BaseDirectory);
-                    if (!started)
+                    // On the UI thread, so that the game is saved and the windows close the normal way.
+                    Program.RunOnUiThread(() =>
                     {
+                        if (Cuy.Platform.UpdateApplier.ApplyAndRestart(zipPath, AppDomain.CurrentDomain.BaseDirectory)) return;
                         _updateDownloading = false;
                         _updateStatus = "available";
                         HomeWindow.NotifyStateChanged();
                         HomeWindow.PostToPage(new { type = "toast", text = "Could not launch updater script." });
-                    }
+                    });
                 }
                 catch (Exception ex)
                 {
@@ -181,6 +187,9 @@ namespace Cuy.Features
                 }
             });
         }
+
+        private static string AttemptFile => System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cuy", "update-attempt.txt");
 
         private static string CurrentVersion =>
             System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3);

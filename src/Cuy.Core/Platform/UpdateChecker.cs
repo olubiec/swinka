@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.IO;
 using System.Net.Http;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
@@ -54,6 +55,23 @@ namespace Cuy.Core.Platform
                 _cachedDownloadUrl = null;
                 _cachedBody = null;
             }
+        }
+
+        /// <summary>
+        /// True the first time a version is asked about, and remembers it in the marker file.
+        /// False afterwards, or when nothing can be written (then an update must not start by itself).
+        /// </summary>
+        public static bool ClaimAutoUpdate(string version, string markerFile)
+        {
+            try
+            {
+                if (File.Exists(markerFile) && File.ReadAllText(markerFile).Trim() == version) return false;
+                Directory.CreateDirectory(Path.GetDirectoryName(markerFile));
+                File.WriteAllText(markerFile, version);
+                return true;
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
         }
 
         public static bool IsNewerVersion(string currentVersion, string latestVersion)

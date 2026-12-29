@@ -10,6 +10,21 @@ namespace Cuy.Core.Tests
 {
     public class UpdateCheckerTests
     {
+        [Fact]
+        public void AutoUpdate_StartsOnceForAVersion()
+        {
+            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cuy-test-" + Guid.NewGuid().ToString("N"));
+            string marker = System.IO.Path.Combine(dir, "update-attempt.txt");
+            try
+            {
+                Assert.True(UpdateChecker.ClaimAutoUpdate("v3.1.0", marker));
+                Assert.False(UpdateChecker.ClaimAutoUpdate("v3.1.0", marker));
+                Assert.True(UpdateChecker.ClaimAutoUpdate("v3.1.1", marker));
+                Assert.False(UpdateChecker.ClaimAutoUpdate("v3.2.0", System.IO.Path.Combine(marker, "under-a-file")));
+            }
+            finally { System.IO.Directory.Delete(dir, true); }
+        }
+
         [Theory]
         [InlineData("1.1.0", "v1.2.0", true)]
         [InlineData("1.0.0", "1.0.0", false)]
