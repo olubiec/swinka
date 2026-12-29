@@ -176,10 +176,40 @@
     st.jobs.push({ dish, start: now, dur: d.time / D.STATION_SPEED[st.lv - 1] });
     return true;
   };
-  // cooking by hand: points for one stop of the marker, then the whole batch
-  C.prepSpeed = (dish, step) => D.PREP.speed + D.PREP.step * step + D.PREP.level * D.DISHES[dish].level;
+  // cooking by hand: every step is a small game, 0 to 2 points each, see D.PREP
+  const lvl = dish => D.DISHES[dish].level;
+  C.prepSpeed = (dish, step) => D.PREP.speed + D.PREP.step * step + D.PREP.level * lvl(dish);
   C.prepGold = (s, dish) => D.PREP.perfect + C.stars(s, dish) * D.PREP.star;
   C.prepPoints = (x, mid, gold) => { const d = Math.abs(x - mid) * 2; return d <= gold ? 2 : d <= D.PREP.good ? 1 : 0; };
+  C.beatNew = (s, dish) => {
+    const B = D.PREP.beat, n = B.notes + Math.floor(lvl(dish) / B.every), room = .8 - B.gap * (n - 1), at = [];
+    for (let i = 0; i < n; i++) at.push(C.rnd() * room);
+    return { notes: at.sort((a, b) => a - b).map((v, i) => .15 + v + i * B.gap), hit: [], stray: 0, window: B.window + C.stars(s, dish) * B.star, speed: B.speed + B.level * lvl(dish) };
+  };
+  C.beatTap = (g, x) => { const i = g.notes.findIndex((v, k) => !g.hit.includes(k) && Math.abs(v - x) <= g.window); if (i < 0) g.stray++; else g.hit.push(i); return i; };
+  C.beatPoints = g => { const n = g.hit.length - g.stray; return n >= g.notes.length ? 2 : n >= g.notes.length - 1 ? 1 : 0; };
+  C.heatNew = (s, dish) => {
+    const H = D.PREP.heat;
+    return { x: .3, v: 0, t: 0, in: 0, phase: C.rnd() * Math.PI * 2, w: H.wave + H.waveLevel * lvl(dish), zone: Math.max(H.min, H.zone - H.level * lvl(dish) + H.star * C.stars(s, dish)) };
+  };
+  C.heatMid = g => .5 + D.PREP.heat.swing * Math.sin(g.t * g.w + g.phase);
+  C.heatStep = (g, hold, dt) => { // returns true when the time is up
+    const H = D.PREP.heat;
+    g.v = (g.v + (hold ? H.lift : -H.lift) * dt) * Math.pow(.1, dt); g.x += g.v * dt;
+    if (g.x < 0 || g.x > 1) { g.x = g.x < 0 ? 0 : 1; g.v = 0; }
+    g.t += dt; if (g.t > H.grace && Math.abs(g.x - C.heatMid(g)) <= g.zone / 2) g.in += dt;
+    return g.t >= H.grace + H.len;
+  };
+  C.heatPoints = g => { const v = g.in / D.PREP.heat.len; return v >= D.PREP.heat.gold ? 2 : v >= D.PREP.heat.ok ? 1 : 0; };
+  C.orderNew = (s, dish) => {
+    const O = D.PREP.order, n = O.n + Math.floor(lvl(dish) / O.every), mine = keys(D.DISHES[dish].need), others = keys(D.CROPS).filter(v => !mine.includes(v));
+    const pick = l => l.splice(Math.floor(C.rnd() * l.length), 1)[0], items = mine.slice(0, 4);
+    while (items.length < 4) items.push(pick(others));
+    const seq = []; for (let i = 0; i < n; i++) { const free = items.filter(v => v !== seq[i - 1]); seq.push(free[Math.floor(C.rnd() * free.length)]); }
+    return { items: items.sort(), seq, at: 0, bad: 0, show: O.show + O.each * n + O.star * C.stars(s, dish) };
+  };
+  C.orderTap = (g, v) => { if (g.at >= g.seq.length) return false; const ok = g.seq[g.at] === v; if (ok) g.at++; else g.bad++; return ok; };
+  C.orderPoints = g => g.at < g.seq.length ? 0 : g.bad === 0 ? 2 : g.bad === 1 ? 1 : 0;
   C.prepare = (s, job, points) => {
     if (job.hand) return ''; job.hand = true;
     const best = points >= D.PREP.best; if (points < D.PREP.fine) return 'plain';

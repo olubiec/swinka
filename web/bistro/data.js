@@ -22,11 +22,19 @@
   D.PORTIONS = 2;
   // Tapping a busy station takes `step` seconds off a batch, but never more than `max` of its cooking time.
   D.STIR = { step: .6, max: .3 };
-  // Cooking by hand: three steps, stop the marker on the green (good, 1 point) or on the gold (perfect, 2 points).
-  // Widths are parts of the bar, speed is bars per second. A batch that was not prepared is a plain batch, never a worse one.
+  // Cooking by hand: three steps, each a small game worth 0, 1 or 2 points. A batch that was not prepared is a plain batch, never a worse one.
+  // The higher the dish's level, the harder every game; each recipe star makes it a bit easier.
   D.PREP = {
-    steps: { board: ['Wash', 'Chop', 'Toss'], pot: ['Chop', 'Stir', 'Season'], oven: ['Knead', 'Shape', 'Glaze'] },
-    good: .32, perfect: .11, star: .012, speed: .7, step: .12, level: .02, fine: 3, best: 5, faster: .75, extra: 1 // star: every recipe star makes the gold this much wider
+    steps: { board: [['Wash', 'heat'], ['Chop', 'beat'], ['Plate', 'order']], pot: [['Chop', 'beat'], ['Season', 'order'], ['Simmer', 'heat']], oven: [['Knead', 'beat'], ['Shape', 'order'], ['Bake', 'stop']] },
+    fine: 3, best: 5, faster: .75, extra: 1, // points needed for a good and for a perfect batch, and what they give
+    // stop: stop the marker on the green (1) or the gold (2). Widths are parts of the bar, speed is bars per second.
+    good: .28, perfect: .09, star: .012, speed: .85, step: .1, level: .03,
+    // beat: the marker crosses the bar once, tap on every note. window is half a note; more notes and more speed with level.
+    beat: { notes: 4, every: 5, speed: .42, level: .014, window: .05, star: .005, gap: .13 },
+    // heat: hold to turn the flame up, let go to cool; keep the marker in a drifting zone. The score is the share of time inside.
+    heat: { zone: .3, level: .005, star: .012, min: .2, wave: .9, waveLevel: .03, swing: .25, lift: 2.4, len: 5, grace: .8, gold: .6, ok: .35 },
+    // order: remember which vegetables go in, then tap them back.
+    order: { n: 3, every: 5, show: 1, each: .35, star: .15 }
   };
   // need = vegetables for one batch of two portions; price is per portion
   D.DISHES = {

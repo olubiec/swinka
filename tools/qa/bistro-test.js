@@ -63,7 +63,17 @@ for (const g in D.GUESTS) assert(D.DISHES[D.GUESTS[g].fav], 'favourite of ' + g)
     C.collect(l, 'board', T0 + 7000, []); assert.strictEqual(l.stock.garden_salad, n, 'survives a reload');
   }
   const s = C.newState(T0); C.cook(s, 'garden_salad', T0); const j = s.stations.board.jobs[0]; C.collect(s, 'board', T0 + 7000, []); C.prepare(s, j, 6); assert.strictEqual(s.stock.garden_salad, 3, 'a helper collected it first');
-  for (const at in D.STATIONS) assert.strictEqual(P.steps[at].length, 3); assert.strictEqual(C.load({ v: 1, settings: { hand: false } }, T0).settings.hand, false);
+  for (const at in D.STATIONS) { assert.strictEqual(P.steps[at].length, 3); for (const [, k] of P.steps[at]) assert(['stop', 'beat', 'heat', 'order'].includes(k)); }
+  for (const dish in D.DISHES) for (let n = 0; n < 20; n++) { // the other games: playable well, not by holding or mashing
+    const q = C.newState(1e12), b = C.beatNew(q, dish);
+    assert(b.notes.every((v, i) => v >= .1 && v <= .96 && (!i || v - b.notes[i - 1] > b.window * 2)), 'notes apart: ' + dish);
+    b.notes.forEach(v => C.beatTap(b, v)); assert.strictEqual(C.beatPoints(b), 2);
+    const mash = C.beatNew(q, dish); for (let x = 0; x <= 1; x += .03) C.beatTap(mash, x); assert.strictEqual(C.beatPoints(mash), 0, 'mashing earns nothing');
+    const heat = how => { const g = C.heatNew(q, dish); while (!C.heatStep(g, how(g), 1 / 60)); return C.heatPoints(g); };
+    assert.strictEqual(heat(() => true), 0); assert.strictEqual(heat(() => false), 0); assert.strictEqual(heat(g => g.x + g.v * .35 < C.heatMid(g)), 2, 'a steady hand keeps the flame: ' + dish);
+    const o = C.orderNew(q, dish); assert.strictEqual(o.items.length, 4); assert(o.seq.every((v, i) => o.items.includes(v) && v !== o.seq[i - 1]));
+    assert.strictEqual(C.orderPoints(o), 0, 'not finished'); o.seq.forEach(v => C.orderTap(o, v)); assert.strictEqual(C.orderPoints(o), 2);
+  } assert.strictEqual(C.load({ v: 1, settings: { hand: false } }, T0).settings.hand, false);
 }
 { // broken saves never crash and never give locked things
   for (const raw of [null, 5, 'x', [], {}, { coins: -5, level: 'a', plots: 3, stations: [], decor: { rug: 'rug_heart' } }, { coins: NaN, tables: [null, 1], art: { a: 1 }, stations: { pot: { lv: 99, jobs: [{ dish: 'nope' }, { dish: 'garden_salad' }] } } }]) {

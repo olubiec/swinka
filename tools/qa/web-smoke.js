@@ -34,10 +34,22 @@ setTimeout(() => { console.error('timeout'); process.exit(1); }, 170000).unref()
   // kitchen: cook and collect
   await ev(() => { for (const v in DATA.CROPS) GAME.s.veg[v] = 9; });
   await p.tap('[data-p=kitchen]'); await tapAt('kitchen', 'board'); await p.waitForSelector('[data-act^=cook]'); await shot('station-start'); assert.equal(await ev(() => GAME.s.settings.hand), true, 'the tap that opens the sheet presses nothing in it'); await p.tap('[data-act^=cook]:not([disabled])');
-  // three steps: each time the marker is stopped on the gold
+  // three steps, three games, each played well from what is on the screen: keep the flame, hit the notes, repeat the order
   for (let n = 0; n < 3; n++) {
-    await p.waitForSelector('.stop:not([disabled])'); if (n === 1) await shot('prep');
-    await ev(() => new Promise(ok => { const see = () => { const m = document.querySelector('.gauge em').getBoundingClientRect(), g = document.querySelector('.gauge .top').getBoundingClientRect(), x = m.left + m.width / 2; if (x > g.left + 4 && x < g.right - 4) { document.querySelector('.stop').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); ok(); } else requestAnimationFrame(see); }; see(); }));
+    await p.waitForSelector(['.gauge .zone', '.gauge .note', '.seq'][n]); await shot('prep-' + n);
+    if (n === 2) {
+      const seq = await p.$$eval('.seq span', l => l.map(e => e.innerHTML)); await p.waitForSelector('.ing:not([disabled])');
+      for (const v of seq) { await ev(h => [...document.querySelectorAll('.ing')].find(e => e.innerHTML === h).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })), v); await wait(80); }
+    } else await ev(k => new Promise(ok => {
+      const q = e => document.querySelector(e), down = e => e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })), mid = e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; };
+      let last = null;
+      const see = () => {
+        if (document.querySelectorAll('.steps .p0, .steps .p1, .steps .p2').length > k) return ok();
+        if (k === 0) { const x = mid(q('.gauge em')), v = last === null ? 0 : x - last; last = x; if (x + v * 18 < mid(q('.gauge .zone'))) down(q('.stop')); else dispatchEvent(new PointerEvent('pointerup')); }
+        if (k === 1) { const x = mid(q('.gauge em')), note = [...document.querySelectorAll('.gauge .note:not(.hit)')].find(e => Math.abs(mid(e) - x) < e.getBoundingClientRect().width * .35); if (note) down(q('.stop')); }
+        requestAnimationFrame(see);
+      }; see();
+    }), n);
     await p.waitForFunction(k => document.querySelectorAll('.steps .p2').length === k, n + 1);
   }
   await p.waitForFunction(() => /Perfect batch/.test(document.querySelector('#sheet').textContent)); await shot('prep-end'); assert.equal(await ev(() => GAME.s.stations.board.jobs[0].extra), 1, 'one more portion');
@@ -116,6 +128,8 @@ setTimeout(() => { console.error('timeout'); process.exit(1); }, 170000).unref()
   await p.tap('[data-act="walk:ned"]'); assert(await ev(() => GAME.s.walk.ned && GAME.s.walk.kuki), 'Ned walks with Kuki'); await closeSheet();
   // in the garden a pig stays where it is put down, the gardener too, and a tap on a pig still reaches the bed behind it
   await ev(() => { GAME.s.staff.kuki = 1; GAME.s.timers.kuki = -60; GAME.s.plots.forEach(q => { q.crop = null; }); }); await p.tap('[data-p=garden]'); await wait(1500);
+  // the two start apart, so the finger lands on the pig it means to carry
+  await ev(() => { for (const [id, x] of [['kuki', 80], ['ned', 310]]) Object.assign(WALKERS.list[id], { x, act: 'idle', left: 30 }); }); await wait(200);
   for (const id of ['kuki', 'ned']) {
     const [gx, gy] = await ev(i => { const r = WALKERS.list[i].el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, id), to = id === 'kuki' ? 330 : 380;
     await touch('touchStart', [{ x: gx, y: gy }]); for (let i = 1; i <= 8; i++) await touch('touchMove', [{ x: gx + (195 - gx) * i / 8, y: gy + (to - gy) * i / 8 }]); await wait(120); await touch('touchEnd', []); await wait(400);
