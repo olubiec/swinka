@@ -184,6 +184,24 @@ namespace Cuy
         [STAThread]
         static void Main(string[] args)
         {
+            // Cuy.exe downloaded by itself has none of its files next to it and cannot run or update.
+            if (!File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Newtonsoft.Json.dll")))
+            {
+                if (MessageBox.Show("Cuy.exe alone is not the whole game.\nDownload and run Cuy-Setup from the releases page.\n\nOpen the page now?",
+                    "Cuy", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                {
+                    Process.Start("https://github.com/olubiec/swinka/releases/latest");
+                }
+                return;
+            }
+
+            Run(args);
+        }
+
+        // Kept out of Main so that nothing here is loaded before the check above.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void Run(string[] args)
+        {
             Application.SetCompatibleTextRenderingDefault(false);
 
             AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(CurrentDomain_AssemblyResolve);
