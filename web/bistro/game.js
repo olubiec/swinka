@@ -225,7 +225,7 @@
   };
   // ---- the duty board ----
   const pct = x => Math.round(x * 100) + '%';
-  const dutyWork = id => { const k = C.dutyOf(s, id), own = D.DUTIES[k].home === id, lv = s.staff[id] - 1; return D.DUTIES[k].active ? `a turn every ${C.interval(s, id).toFixed(1)} s` : `${k === 'till' ? '+' + pct(D.STAFF.james.tip[lv] * C.boost(s, id) * (own ? 1 : D.ROTA.awayBonus) * (1 + D.ROTA.skill * C.trained(s, k, 'skill'))) + ' tips' : '+' + pct(D.STAFF.racuch.host[lv] * C.boost(s, id) * (own ? 1 : D.ROTA.awayBonus) * (1 + D.ROTA.skill * C.trained(s, k, 'skill'))) + ' guests and patience'}`; };
+  const dutyWork = id => { const k = C.dutyOf(s, id), own = D.DUTIES[k].home === id, lv = s.staff[id] - 1; return D.DUTIES[k].active ? `a turn every ${C.interval(s, id).toFixed(1)} s` : `${k === 'till' ? '+' + pct(D.STAFF.james.tip[lv] * C.boost(s, id) * (own ? 1 : D.ROTA.awayBonus) * (1 + D.ROTA.skill * C.trained(s, k, 'skill'))) + ' tips' + (id === 'james' ? ', earns while you are away' : '') : '+' + pct(D.STAFF.racuch.host[lv] * C.boost(s, id) * (own ? 1 : D.ROTA.awayBonus) * (1 + D.ROTA.skill * C.trained(s, k, 'skill'))) + ' guests and patience'}`; };
   const dots = (n, max) => Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
   VIEW.rota = () => {
     const pigs = keys(D.STAFF).filter(id => s.staff[id]), c = C.chain(s), R = D.ROTA;

@@ -57,12 +57,13 @@ The defaults are the old jobs, so nothing changes until the player moves somethi
 | Garden | Kuki | picks and replants |
 | Kitchen | Ned | cooks and clears the stoves |
 | Tables | Glen | carries dishes |
-| Till | James | more tips, more coins while away |
+| Till | James | more tips; James also earns while you are away |
 | Door | Racuch | more guests who wait longer |
 
 **Away from home** (`D.ROTA`): a station turn is 25% slower, a till or door bonus is worth 60%. Each duty belongs
 to one pig, so moving a pig always leaves its own link empty or covered by someone slower.
 Two pigs on till or door: the stronger counts in full, the other half.
+While away only James at the till counts, so parking pigs there before closing the game pays nothing.
 
 **Training.** One point for every pig level above 1 (0 to 10). Points are free to move; duties are free to change.
 
@@ -70,7 +71,7 @@ Two pigs on till or door: the stronger counts in full, the other half.
 |---|---|---|---|---|
 | Speed | garden, kitchen, tables | +15% turns | 1 | 3 |
 | Strength | garden, kitchen, tables | one more job in each turn | 2 | 2 |
-| Skill | till, door | +10% of the bonus | 1 | 3 |
+| Skill | till, door | +5% of the bonus | 1 | 3 |
 
 So a station takes at most 7 points and till plus door 6: with 10 points there is never enough for everything.
 No coins are involved; the price is the pig levels that were already bought.
@@ -85,7 +86,7 @@ clear), limited by stove slots; garden is limited by beds; guests by how often t
 | Station points, normal play | about 0 to +2% coins: guests are the slowest link |
 | Station points, rush hour, helpers only, pigs level 2, grade 9 | 87% -> 96% served, 1.9 -> 2.3 stars |
 | Station points, rush hour, pigs level 3, grade 12 | 94% -> 97% served, 2.0 -> 2.5 stars |
-| Till and door skill 3+3, pigs level 3 | about +19% coins a minute |
+| Till and door skill 3+3, pigs level 3 | about +9% coins a minute |
 | A borrowed pig on a second station | more buffer, but its bonus is lost: -10% to -40% coins |
 | Nobody at the tables or in the garden | income stops unless the player does that job by hand |
 

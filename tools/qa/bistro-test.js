@@ -32,7 +32,7 @@ for (const g in D.GUESTS) assert(D.DISHES[D.GUESTS[g].fav], 'favourite of ' + g)
   assert.strictEqual(C.dutyOf(s, 'ned'), 'kitchen'); assert.strictEqual(C.interval(s, 'ned'), D.STAFF.ned.every[0] / C.boost(s, 'ned'));
   const tip = C.tipBonus(s); assert.strictEqual(tip, D.STAFF.james.tip[0] * C.boost(s, 'james'));
   assert(C.setDuty(s, 'james', 'kitchen')); assert.strictEqual(C.tipBonus(s), 0); assert.strictEqual(C.interval(s, 'james'), D.STAFF.ned.every[0] * D.ROTA.away / C.boost(s, 'james'));
-  assert.strictEqual(C.pigSpot(s, 'james'), 'kitchen'); assert(!C.setDuty(s, 'james', 'kitchen')); assert(!C.setDuty(s, 'james', 'moon'));
+  assert.strictEqual(C.pigSpot(s, 'james'), 'kitchen'); assert(!C.setDuty(s, 'james', 'kitchen')); assert(!C.setDuty(s, 'james', 'moon')); assert(!C.setDuty(s, 'constructor', 'till')); assert(!C.setDuty(s, 'james', 'constructor')); assert(!C.train(s, 'constructor', 'skill', 1));
   assert(C.setDuty(s, 'racuch', 'till')); assert.strictEqual(C.tipBonus(s), D.STAFF.james.tip[0] * C.boost(s, 'racuch') * D.ROTA.awayBonus);
   assert.strictEqual(C.points(s), 0); assert(!C.train(s, 'kitchen', 'speed', 1));
   assert(C.hire(s, 'ned')); assert(C.hire(s, 'ned')); assert(C.hire(s, 'glen')); assert.strictEqual(C.points(s), 3);
@@ -44,6 +44,9 @@ for (const g in D.GUESTS) assert(D.DISHES[D.GUESTS[g].fav], 'favourite of ' + g)
   const back = C.load(JSON.parse(JSON.stringify(s)), T0); assert.deepStrictEqual(back.duty, s.duty); assert.deepStrictEqual(back.train, s.train);
   const bad = C.load({ staff: { kuki: 1 }, duty: { kuki: 'x', ned: 'door' }, train: { garden: { speed: 99, strength: 99 }, till: { speed: 2 }, x: 5 } }, T0);
   assert.deepStrictEqual(bad.duty, {}); assert.strictEqual(C.freePoints(bad), 0);
+  // parking pigs at the till before closing the game pays nothing extra
+  const away = d => { const o = grown(); for (const id in D.STAFF) o.staff[id] = 3; for (const id in d) C.setDuty(o, id, d[id]); return C.offline(o, 3600); };
+  const usual = away({}); assert.strictEqual(away({ kuki: 'till', ned: 'till', glen: 'till', racuch: 'till' }), usual); assert(away({ james: 'kitchen', ned: 'till' }) < usual);
   // strength: two beds in one turn
   const g = grown(); g.staff = { kuki: 3 }; assert(C.train(g, 'garden', 'strength', 1));
   const ev = []; C.step(g, C.interval(g, 'kuki'), T0, ev); assert.strictEqual(ev.filter(e => e.type === 'auto' && e.duty === 'garden').length, 2);

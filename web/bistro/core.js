@@ -102,10 +102,11 @@
 
   // ---- the duty board ----
   const home = id => keys(D.DUTIES).find(k => D.DUTIES[k].home === id);
-  C.dutyOf = (s, id) => (s.duty && D.DUTIES[s.duty[id]]) ? s.duty[id] : home(id);
+  const known = duty => keys(D.DUTIES).includes(duty);
+  C.dutyOf = (s, id) => (s.duty && known(s.duty[id])) ? s.duty[id] : home(id);
   C.onDuty = (s, duty) => keys(D.STAFF).filter(id => s.staff[id] && C.dutyOf(s, id) === duty);
   C.setDuty = (s, id, duty) => {
-    if (!s.staff[id] || !D.DUTIES[duty] || C.dutyOf(s, id) === duty) return false;
+    if (!keys(D.STAFF).includes(id) || !s.staff[id] || !known(duty) || C.dutyOf(s, id) === duty) return false;
     if (duty === home(id)) delete s.duty[id]; else s.duty[id] = duty;
     delete s.spot[id]; s.timers[id] = 0; stat(s, 'duties'); return true;
   };
@@ -113,7 +114,7 @@
   C.points = s => keys(D.STAFF).reduce((n, id) => n + Math.max(0, (s.staff[id] || 0) - 1), 0);
   C.freePoints = s => C.points(s) - keys(s.train).reduce((n, k) => n + trained(s, k, 'speed') + trained(s, k, 'skill') + trained(s, k, 'strength') * D.ROTA.strengthCost, 0);
   C.train = (s, duty, kind, by) => {
-    const R = D.ROTA, d = D.DUTIES[duty]; if (!d || !(d.active ? ['speed', 'strength'] : ['skill']).includes(kind)) return false;
+    const R = D.ROTA, d = known(duty) && D.DUTIES[duty]; if (!d || !(d.active ? ['speed', 'strength'] : ['skill']).includes(kind)) return false;
     const v = trained(s, duty, kind) + by;
     if (v < 0 || v > R[kind + 'Max'] || (by > 0 && C.freePoints(s) < by * (kind === 'strength' ? R.strengthCost : 1))) return false;
     const d0 = s.train[duty] = s.train[duty] || {};
@@ -423,7 +424,8 @@
     const O = D.OFFLINE, h = Math.min(sec / 3600, O.maxH), n = keys(s.staff).length;
     if (!n || sec < O.minSec) return 0;
     const l = C.dishes(s), avg = l.reduce((a, d) => a + C.price(s, d), 0) / l.length;
-    const till = bonus(s, 'till', lv => lv);
+    // Only James at the till earns while away: a pig parked there before closing the game would cost nothing.
+    const till = C.onDuty(s, 'till').includes('james') ? s.staff.james : 0;
     const c = Math.round(h * avg * (O.base + n * O.perPig) * (O.alone + (till ? O.alone + till * O.james : 0)));
     s.coins += c; return c;
   };
