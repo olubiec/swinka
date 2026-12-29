@@ -7,12 +7,11 @@
   const S = window.SCENE, C = window.CORE, W = { away: [] }, list = {};
   let api, layer, t = 0;
   // A helper that is already busy in the shown place is not drawn twice. The gardener is always one of these pigs, so it can be carried.
-  const HOME = { ned: 'kitchen', james: 'bistro', glen: 'bistro', racuch: 'bistro' };
-  const working = (s, id) => (!!s.staff[id] && HOME[id] === S.place) || (id === 'kuki' && !s.staff.ned && S.place === 'kitchen');
+  const working = (s, id) => (!!s.staff[id] && C.dutyOf(s, id) !== 'garden' && window.DATA.DUTIES[C.dutyOf(s, id)].place === S.place) || (id === 'kuki' && !s.duty.kuki && !C.onDuty(s, 'kitchen').length && S.place === 'kitchen');
   const PLAN = [['walk', 0], ['walk', 0], ['walk', 0], ['idle', 3], ['eat', 3.5], ['happy', 1.6], ['pop', 1.2], ['sleep', 7]];
   const rnd = (a, b) => a + Math.random() * (b - a);
   const ground = () => S.H * S.k - S.bottom * S.k + 6;
-  const gardener = (s, id) => id === 'kuki' && !!s.staff.kuki && S.place === 'garden';
+  const gardener = (s, id) => !!s.staff[id] && C.dutyOf(s, id) === 'garden' && S.place === 'garden';
   // The height at which a pig stands: in a place with a lawn its own, anywhere between the far edge and the bottom.
   const lawn = () => { const f = S.places[S.place] && S.places[S.place].lawn; return f ? f() * S.k : null; };
   const clampY = y => { const l = lawn(); return l == null ? ground() : Math.max(l, Math.min(ground(), y)); };
@@ -58,7 +57,7 @@
     for (const id of Object.keys(list)) if (!on.includes(id)) { list[id].el.remove(); delete list[id]; }
     for (const id of on) if (!list[id]) add(id);
     for (const id of on) {
-      const p = list[id], w = layer.clientWidth, m = 26 * k, floor = floorOf(p), job = gardener(s, id) && S.act.kuki; let anim = p.act; p.rest -= dt;
+      const p = list[id], w = layer.clientWidth, m = 26 * k, floor = floorOf(p), job = gardener(s, id) && S.act[id] && S.act[id].plot != null && S.act[id]; let anim = p.act; p.rest -= dt;
       if (p.held) anim = 'front';
       else if (p.on) { // standing on a table: after a while it hops down
         p.left -= dt; const q = tops(s).find(q => p.x > q[0] - 1 && p.x < q[1] + 1 && Math.abs(q[2] - p.y) < 3); if (!q) p.on = null; else if (p.left <= 0) { p.on = null; p.skip = true; p.vy = -330; p.vx = (p.x < w / 2 ? 1 : -1) * 70; p.y -= 2; p.act = 'idle'; }

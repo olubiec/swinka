@@ -29,6 +29,8 @@ Interface icon: a 14x14 grid of letters in `tools/art/ui_icons.py` (`python3 too
 
 When a pig arrives: `D.ARRIVALS` in `data.js`, in real days since the game was started. The order is the order of `D.STAFF`.
 
+Who does which job: `D.DUTIES` and `D.ROTA` in `data.js`, saved as `duty` and `train`. See `docs/bistro-economy.md`.
+
 New furniture: draw it in `tools/art/rooms_art.py`, run `python3 tools/art/bistro_art.py`, add one line to `furniture.js`.
 
 Checks: `node tools/qa/bistro-test.js`, `node tools/qa/rooms-test.js`, `node tools/qa/web-smoke.js [folder for screenshots]`.

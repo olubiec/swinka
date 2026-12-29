@@ -26,6 +26,30 @@ for (const g in D.GUESTS) assert(D.DISHES[D.GUESTS[g].fav], 'favourite of ' + g)
   assert.strictEqual(C.harvest(s, 0, T0 + 3000), null); assert.strictEqual(C.harvest(s, 0, T0 + 9000), 'carrot');
   assert(!C.hire(s, 'kuki')); s.coins = 0; assert(!C.buyPlot(s)); assert(!C.decorate(s, 'rug', 'rug_heart')); assert.strictEqual(s.coins, 0);
 }
+{ // the duty board: defaults are the old game, a pig out of its trade is slower, training costs points
+  const s = grown(); s.level = 9; s.coins = 1e6;
+  for (const id in D.STAFF) assert(C.hire(s, id), id);
+  assert.strictEqual(C.dutyOf(s, 'ned'), 'kitchen'); assert.strictEqual(C.interval(s, 'ned'), D.STAFF.ned.every[0] / C.boost(s, 'ned'));
+  const tip = C.tipBonus(s); assert.strictEqual(tip, D.STAFF.james.tip[0] * C.boost(s, 'james'));
+  assert(C.setDuty(s, 'james', 'kitchen')); assert.strictEqual(C.tipBonus(s), 0); assert.strictEqual(C.interval(s, 'james'), D.STAFF.ned.every[0] * D.ROTA.away / C.boost(s, 'james'));
+  assert.strictEqual(C.pigSpot(s, 'james'), 'kitchen'); assert(!C.setDuty(s, 'james', 'kitchen')); assert(!C.setDuty(s, 'james', 'moon'));
+  assert(C.setDuty(s, 'racuch', 'till')); assert.strictEqual(C.tipBonus(s), D.STAFF.james.tip[0] * C.boost(s, 'racuch') * D.ROTA.awayBonus);
+  assert.strictEqual(C.points(s), 0); assert(!C.train(s, 'kitchen', 'speed', 1));
+  assert(C.hire(s, 'ned')); assert(C.hire(s, 'ned')); assert(C.hire(s, 'glen')); assert.strictEqual(C.points(s), 3);
+  const before = C.interval(s, 'ned');
+  assert(C.train(s, 'kitchen', 'speed', 1)); assert(C.interval(s, 'ned') < before); assert(C.train(s, 'kitchen', 'strength', 1)); assert.strictEqual(C.freePoints(s), 0);
+  assert(!C.train(s, 'garden', 'speed', 1)); assert(!C.train(s, 'till', 'speed', 1)); assert(!C.train(s, 'garden', 'skill', 1)); assert(!C.train(s, 'garden', 'speed', -1));
+  assert(C.train(s, 'kitchen', 'strength', -1)); const t0 = C.tipBonus(s), h0 = C.spawnEvery(s);
+  assert(C.train(s, 'till', 'skill', 1)); assert(C.tipBonus(s) > t0); assert(C.setDuty(s, 'racuch', 'door')); assert(C.train(s, 'door', 'skill', 1)); assert(C.spawnEvery(s) < h0); assert.strictEqual(C.freePoints(s), 0);
+  const back = C.load(JSON.parse(JSON.stringify(s)), T0); assert.deepStrictEqual(back.duty, s.duty); assert.deepStrictEqual(back.train, s.train);
+  const bad = C.load({ staff: { kuki: 1 }, duty: { kuki: 'x', ned: 'door' }, train: { garden: { speed: 99, strength: 99 }, till: { speed: 2 }, x: 5 } }, T0);
+  assert.deepStrictEqual(bad.duty, {}); assert.strictEqual(C.freePoints(bad), 0);
+  // strength: two beds in one turn
+  const g = grown(); g.staff = { kuki: 3 }; assert(C.train(g, 'garden', 'strength', 1));
+  const ev = []; C.step(g, C.interval(g, 'kuki'), T0, ev); assert.strictEqual(ev.filter(e => e.type === 'auto' && e.duty === 'garden').length, 2);
+  const chain = C.chain(g); assert.strictEqual(chain.kitchen, null); assert.strictEqual(chain.serve, null); assert(chain.garden > 0 && chain.guests > 0 && ['garden', 'guests'].includes(chain.slow));
+  const all = C.chain(s); assert(['garden', 'kitchen', 'serve', 'guests'].every(k => all[k] === null || (isFinite(all[k]) && all[k] >= 0)));
+}
 { // cooking by hand: a perfect batch gives more, a missed one is a plain batch
   const P = D.PREP, cook = pts => { const s = C.newState(T0); C.cook(s, 'garden_salad', T0); const j = s.stations.board.jobs[0], d = j.dur; return { s, j, d, r: C.prepare(s, j, pts) }; };
   assert.deepStrictEqual([.5, .5 + P.perfect / 2 - .001, .5 - P.good / 2 + .001, .5 + P.good / 2 + .001].map(x => C.prepPoints(x, .5, P.perfect)), [2, 2, 1, 0]);

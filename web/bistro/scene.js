@@ -184,12 +184,13 @@
       if (!s.dark.main_kitchen) { lamp(c + 8, L.st.pot.base - 24, 'ceiling'); lamp(c, L.st.board.base - 10, 'ceiling'); }
       const act = S.act.cook, on = act && T - act.t < 4 ? act.at : ['board', 'pot', 'oven'].find(k => s.stations[k].jobs.some(j => C.jobProgress(j, now) < 1)) || (s.staff.ned ? 'pot' : 'board'), q = L.st[on];
       const pigHere = (id, pl) => !window.DESKTOP.strict(id) || window.DESKTOP.where(id) === pl;
-      if (s.staff.ned) {
-        if (pigHere('ned', 'kitchen')) {
-          const o = S.act.ned && T - S.act.ned.t < 4 ? S.act.ned.at : on, z = L.st[o];
-          go('ned', z.cx + (z.bx > z.cx ? 42 : -42), z.base + 13, act && T - act.t < 1.2 ? 'happy' : 'idle', 75);
-        }
-      } else if (pigHere('kuki', 'kitchen')) {
+      const cooks = window.CORE.onDuty(s, 'kitchen');
+      if (cooks.length) {
+        cooks.filter(id => pigHere(id, 'kitchen')).forEach((id, k) => {
+          const o = S.act[id] && S.act[id].at && T - S.act[id].t < 4 ? S.act[id].at : on, z = L.st[o];
+          go(id, z.cx + (z.bx > z.cx ? 1 : -1) * (42 + k * 30), z.base + 13 + k * 6, act && T - act.t < 1.2 ? 'happy' : 'idle', 75);
+        });
+      } else if (pigHere('kuki', 'kitchen') && !s.duty.kuki) {
         go('kuki', q.cx + (q.bx > q.cx ? 42 : -42), q.base + 13, act && T - act.t < 1.2 ? 'happy' : 'idle', 80);
       }
     },
@@ -241,13 +242,14 @@
       });
       const nu = C.atDoor(s); if (nu) list.push([w + 12, () => { shadow(dx + 4, w + 12, 18); pig(nu, dx + 4, w + 12, 'happy'); bubble(dx + 4, w - 30, 24, 20, '#fbf0d9'); spr('i_heart', dx - 4, w - 49); }]);
       const here = id => !window.DESKTOP.strict(id) || window.DESKTOP.where(id) === 'bistro';
-      if (s.staff.glen && here('glen')) { const a = S.act.glen, r = a && T - a.t < 2.2 ? L.t[a.table] : null, tx = r ? c + (r.l ? -8 : 8) : c, ty = r ? r.y + 5 : L.bottom + 4; list.push([pos.glen ? pos.glen.y : ty, () => { go('glen', tx, ty, 'idle', 110); }]); }
-      if (s.staff.racuch && here('racuch')) list.push([w + 14, () => { go('racuch', c + 44, w + 16, 'happy'); }]);
+      const onDuty = d => window.CORE.onDuty(s, d).filter(here);
+      onDuty('serve').forEach((id, k) => { const a = S.act[id], r = a && a.table != null && T - a.t < 2.2 ? L.t[a.table] : null, side = [0, -1, 1, -2, 2][k], tx = (r ? c + (r.l ? -8 : 8) : c) + side * 26, ty = r ? r.y + 5 : L.bottom + 4; list.push([pos[id] ? pos[id].y : ty, () => { go(id, tx, ty, 'idle', 110); }]); });
+      onDuty('door').forEach((id, k) => list.push([w + 14 + k, () => { go(id, c + 44 + k * 28, w + 16, 'happy'); }]));
       list.sort((a, b) => a[0] - b[0]).forEach(x => x[1]());
       // counter with the finished dishes
       const cy = S.H - S.bottom - 40, cx0 = Math.round(c - 67), hasRadio = this.radio(s);
       g.fillStyle = 'rgba(36,24,36,.25)'; g.fillRect(cx0 - 4, cy + 36, 142, 5);
-      if (s.staff.james && here('james')) pig('james', c + 72, cy + 20, 'idle', true, 0, true);
+      onDuty('till').map((id, k) => [id, k]).reverse().forEach(([id, k]) => pig(id, c + 72, cy + 20 - k * 22, 'idle', true, 0, true));
       spr('display_case', cx0, cy);
       const allDs = Object.keys(D.DISHES).filter(d => s.stock[d] > 0);
       const maxShow = hasRadio ? 4 : 5, step = hasRadio ? 22 : 24, x0 = cx0 + (hasRadio ? 6 : 7);

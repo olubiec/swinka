@@ -68,6 +68,20 @@
     glen: { name: 'Glen', job: 'Waiter', text: 'Carries dishes to the tables', steps: ['Carries dishes to waiting tables (every 5 s)', 'Quicker feet between tables (every 3.2 s)', 'Master waiter: serves almost at once (every 1.8 s)'], about: 'Quick feet, quiet voice.', level: 6, cost: [3000, 12000, 40000], every: [5, 3.2, 1.8] },
     racuch: { name: 'Racuch', job: 'Host', text: 'More guests, and they wait longer', steps: ['+20% more guests, and they wait longer', '+40% more guests and patience', 'Master host: +70% more guests and patience'], about: 'Knows every guest by name.', level: 7, cost: [4000, 15000, 48000], host: [0.2, 0.4, 0.7] }
   };
+  // The duty board: any hired pig can take any duty. `home` is the pig born for it: its timing and bonuses are in D.STAFF.
+  // `active` duties are done in turns, the other two are bonuses that work all the time. `place` is where the pig stands.
+  D.DUTIES = {
+    garden: { name: 'Garden', icon: 'i_place_garden', home: 'kuki', active: true, place: 'garden', what: 'Harvests and replants' },
+    kitchen: { name: 'Kitchen', icon: 'i_place_kitchen', home: 'ned', active: true, place: 'kitchen', what: 'Cooks and clears the stoves' },
+    serve: { name: 'Tables', icon: 'i_place_bistro', home: 'glen', active: true, place: 'bistro', what: 'Carries dishes to guests' },
+    till: { name: 'Till', icon: 'i_clover', home: 'james', place: 'bistro', what: 'Bigger tips, more coins while away' },
+    door: { name: 'Door', icon: 'i_heart', home: 'racuch', place: 'bistro', what: 'More guests who wait longer' }
+  };
+  // away: a pig out of its own trade takes turns this many times longer. awayBonus: part of the till or door bonus it brings.
+  // second: a further pig at the till or the door adds this part of its own bonus.
+  // Training: every pig level above 1 gives one point. speed = +speed faster turns per pip; strength = one more
+  // job per turn per pip; skill (till and door) = +skill of the bonus per pip.
+  D.ROTA = { away: 1.25, awayBonus: .6, second: .5, speed: .15, speedMax: 3, strengthMax: 2, strengthCost: 2, skill: .1, skillMax: 3 };
   // Who comes when: real days since the first start of the game. The clock also runs while the game is closed, a pig waits
   // at the door until somebody opens, and nobody jumps the queue. Kuki and Ned are here from the start (Ned cooks from level 4).
   D.ARRIVALS = { kuki: 0, ned: 0, james: 90, glen: 105, racuch: 130 };
