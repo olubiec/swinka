@@ -42,7 +42,7 @@
     for (const k of keys(s.stations)) {
       const r = isObj(raw.stations) && raw.stations[k]; if (!isObj(r)) continue;
       const st = s.stations[k]; st.lv = Math.max(1, Math.floor(num(r.lv, 1, 5)));
-      if (Array.isArray(r.jobs)) st.jobs = r.jobs.filter(j => isObj(j) && D.DISHES[j.dish] && D.DISHES[j.dish].at === k).slice(0, C.slots(s, k)).map(j => ({ dish: j.dish, start: Math.min(num(j.start, now, 1e14), now), dur: num(j.dur, 5, 600), extra: j.extra ? D.PREP.extra : 0 }));
+      if (Array.isArray(r.jobs)) st.jobs = r.jobs.filter(j => isObj(j) && D.DISHES[j.dish] && D.DISHES[j.dish].at === k).slice(0, C.slots(s, k)).map(j => ({ dish: j.dish, start: Math.min(num(j.start, now, 1e14), now), dur: num(j.dur, 5, 600), extra: j.extra ? D.PREP.extra : 0, stirred: num(j.stirred, 0, 600) }));
     }
     s.tables.forEach((t, i) => { if (raw.tables && raw.tables[i] && raw.tables[i].open) t.open = true; });
     s.recipes = counts(raw.recipes, D.DISHES, D.RECIPE.cost.length); s.feasts = Math.floor(num(raw.feasts, 0, 200));
@@ -65,7 +65,7 @@
     if (!isObj(raw.rooms)) { let n = s.goal; s.goal = D.GOALS.findIndex(g => !g.room && n-- === 0); if (s.goal < 0) s.goal = D.GOALS.length; } // saves from before the rooms had fewer goals
     s.framed = typeof raw.framed === 'string' ? raw.framed : null;
     if (isObj(raw.mini)) s.mini = { day: String(raw.mini.day || ''), n: num(raw.mini.n, 0), best: counts(raw.mini.best) };
-    if (D.CROPS[raw.seed] && D.CROPS[raw.seed].level <= s.level) s.seed = raw.seed;
+    if (keys(D.CROPS).includes(raw.seed) && D.CROPS[raw.seed].level <= s.level) s.seed = raw.seed;
     if (isObj(raw.told)) for (const k of keys(D.STAFF)) if (raw.told[k]) s.told[k] = 1;
     if (isObj(raw.records)) for (const k of keys(D.RECORDS)) if (raw.records[k]) s.records[k] = 1;
     if (isObj(raw.music)) { const m = raw.music; s.music.vol = num(m.vol, .5, 1); s.music.shuffle = !!m.shuffle; s.music.repeat = !!m.repeat; if (s.records[m.rec]) s.music.rec = m.rec; if (C.players(s).includes(m.player)) s.music.player = m.player; }
@@ -74,8 +74,8 @@
     if (isObj(raw.settings)) { s.settings.music = raw.settings.music !== false; s.settings.sound = raw.settings.sound !== false; s.settings.hand = raw.settings.hand !== false; }
     if (isObj(raw.light)) {
       const l = raw.light;
-      if (D.LIGHT_MODES[l.time]) s.light.time = l.time;
-      if (D.LIGHT_TONES[l.tone]) s.light.tone = l.tone;
+      if (keys(D.LIGHT_MODES).includes(l.time)) s.light.time = l.time;
+      if (keys(D.LIGHT_TONES).includes(l.tone)) s.light.tone = l.tone;
       if (typeof l.dim === 'number' && isFinite(l.dim)) s.light.dim = Math.max(.25, Math.min(1.5, l.dim));
       if (typeof l.glow === 'number' && isFinite(l.glow)) s.light.glow = Math.max(.5, Math.min(1.5, l.glow));
       s.light.flicker = l.flicker !== false;
@@ -155,7 +155,11 @@
     if (best) stat(s, 'perfect'); return best ? 'perfect' : 'good';
   };
   C.jobProgress = (j, now) => Math.min(1, Math.max(0, (now - j.start) / 1000 / j.dur));
-  C.stir = (s, at) => { const j = s.stations[at].jobs.find(x => C.jobProgress(x, s.t) < 1); if (j) j.start -= 600; return !!j; };
+  C.stir = (s, at) => {
+    const j = s.stations[at].jobs.find(x => C.jobProgress(x, s.t) < 1 && (x.stirred || 0) < x.dur * D.STIR.max);
+    if (!j) return false;
+    const by = Math.min(D.STIR.step, j.dur * D.STIR.max - (j.stirred || 0)); j.stirred = (j.stirred || 0) + by; j.start -= by * 1000; return true;
+  };
   C.collect = (s, at, now, ev) => {
     const st = s.stations[at], done = st.jobs.filter(j => C.jobProgress(j, now) >= 1);
     if (!done.length) return [];
@@ -198,10 +202,10 @@
   };
   const host = s => s.staff.racuch ? D.STAFF.racuch.host[s.staff.racuch - 1] * C.boost(s, 'racuch') : 0;
   C.patience = s => (D.PATIENCE + C.charm(s)) * (1 + host(s));
-  C.spawnEvery = s => D.SPAWN * (s.quiet ? D.QUIET.slower : 1) / (1 + C.charm(s) / 80 + host(s));
+  C.spawnEvery = s => D.SPAWN * (s.quiet ? D.QUIET.slower : 1) / (1 + C.charm(s) / D.TIP.crowd + host(s));
   C.pay = (s, t) => {
     const fav = D.GUESTS[t.guest].fav === t.dish;
-    const tip = C.charm(s) / 100 + (s.staff.james ? D.STAFF.james.tip[s.staff.james - 1] * C.boost(s, 'james') : 0) + C.hearts(s, t.guest) * 0.04 + (fav ? 0.5 : 0) + (t.quick ? D.QUICK.tip : 0);
+    const tip = C.charm(s) / D.TIP.charm + (s.staff.james ? D.STAFF.james.tip[s.staff.james - 1] * C.boost(s, 'james') : 0) + C.hearts(s, t.guest) * D.TIP.heart + (fav ? D.TIP.fav : 0) + (t.quick ? D.QUICK.tip : 0);
     return Math.round(C.price(s, t.dish) * (1 + tip));
   };
   C.serve = (s, i, ev, helper) => {

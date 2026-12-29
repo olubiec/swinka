@@ -47,6 +47,15 @@ setTimeout(() => { console.error('timeout'); process.exit(1); }, 90000).unref();
   await p.click('#closeBtn');
   assert((await sent('settings')).some(m => m.action === 'close'), 'the window can be closed');
 
+  // the old desktop save is brought over once: not for a brand new player, and not again after "Start again"
+  const carry = more => p.evaluate(m => { const s = GAME.s; delete s.migratedDesktop; Object.assign(s, { level: 1, coins: 30, staff: {}, since: Date.now() }); window.push(Object.assign({ type: 'state', roster: [{ id: 'k1', namedId: 'kuki' }], desktopPigIds: [] }, m)); return { coins: s.coins, level: s.level, staff: Object.keys(s.staff), age: Math.round((Date.now() - s.since) / 864e5), done: s.migratedDesktop }; }, more);
+  const born = new Date(Date.now() - 40 * 864e5).toISOString();
+  assert.deepEqual(await carry({ clovers: 0, pigDays: 0, birthDateUtc: born }), { coins: 30, level: 1, staff: [], age: 0, done: 1 }, 'a new player starts from the beginning');
+  assert.deepEqual(await carry({ clovers: 700, pigDays: 40, birthDateUtc: born, roster: [{ id: 'k1', namedId: 'kuki' }, { id: 'n1', namedId: 'ned' }] }), { coins: 700, level: 5, staff: ['ned'], age: 40, done: 1 }, 'an old player keeps the pigs, the age and the clovers');
+  await p.click('#menuBtn'); await p.click('[data-act="view:reset"]'); await p.click('[data-act=erase]');
+  await state({ clovers: 700, pigDays: 40, roster: [{ id: 'k1', namedId: 'kuki' }] });
+  assert.equal(await p.evaluate(() => GAME.s.coins), 30, 'starting again does not bring the clovers back');
+
   // 2. a copy opened from the disk
   const q = await open(); await q.goto('file://' + ROOT + '/index.html'); await q.waitForSelector('#sheet:not([hidden])');
 

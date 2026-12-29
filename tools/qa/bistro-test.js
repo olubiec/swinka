@@ -45,17 +45,25 @@ for (const g in D.GUESTS) assert(D.DISHES[D.GUESTS[g].fav], 'favourite of ' + g)
   const s = grown(); s.level = 9; s.coins = 5e4; for (const p of ['kuki', 'ned', 'james']) assert(C.hire(s, p)); C.decorate(s, 'rug', 'rug_heart'); C.plant(s, 0, 'carrot', T0);
   const r = C.load(JSON.parse(JSON.stringify(s)), T0); assert.strictEqual(r.coins, s.coins); assert.strictEqual(r.decor.rug, 'rug_heart'); assert.strictEqual(r.plots[0].crop, 'carrot'); assert.strictEqual(r.staff.james, 1);
 }
+{ // tapping a busy station helps, but only so much; rubbish in a pasted code does not break the game
+  const s = C.newState(T0); s.veg.carrot = s.veg.romaine_lettuce = 9; s.t = T0; assert(C.cook(s, 'garden_salad', T0));
+  const j = s.stations.board.jobs[0]; let taps = 0; while (C.stir(s, 'board')) assert(++taps < 100, 'taps run out');
+  assert(taps && Math.abs((T0 - j.start) / 1000 - j.dur * D.STIR.max) < .01, 'at most that part of the time');
+  const r = C.load(JSON.parse(JSON.stringify(s)), T0); assert(!C.stir(r, 'board'), 'loading again gives no new taps');
+  C.load({ seed: { toString: 1 }, light: { time: 'constructor', tone: 'toString' } }, T0);
+  const w = C.load(JSON.parse(JSON.stringify(s)), T0); w.wish.kuki = { k: 'pet', v: '' }; C.petPig(w, 'kuki', []); assert(!w.wish.kuki, 'a wish right after loading');
+}
 { // clock moved back, and a night away
   const s = C.newState(T0); C.plant(s, 0, 'carrot', T0); C.tick(s, T0 - 1e7); assert(C.growth(s.plots[0], T0 - 1e7 + 9000) >= 1);
   const n = C.newState(T0); assert.deepStrictEqual(C.tick(n, T0 + 9e6), []);
-  n.level = 6; n.coins = 1000; n.since = T0 - LONG; for (const p of ['kuki', 'ned', 'james']) assert(C.hire(n, p)); const c = n.coins; const ev = C.tick(n, T0 + 9e7); assert.strictEqual(ev[0].type, 'offline'); assert(n.coins > c);
+  n.level = 6; n.coins = 10000; n.since = T0 - LONG; for (const p of ['kuki', 'ned', 'james']) assert(C.hire(n, p)); const c = n.coins; const ev = C.tick(n, T0 + 9e7); assert.strictEqual(ev[0].type, 'offline'); assert(n.coins > c);
 }
 { // the calendar of arrivals: order, dates, the countdown, the door
   const day = 864e5, s = C.newState(T0); s.level = 1; s.coins = 1e6; assert.deepStrictEqual(D.ARRIVALS, { kuki: 0, ned: 0, james: 90, glen: 105, racuch: 130 });
   assert.strictEqual(C.countdown(100.5 * day), '100d 12h 0m'); assert.strictEqual(C.countdown(day - 1000), '23h 59m'); assert.strictEqual(C.countdown(5000), '<1m'); for (const x of [0, -5, NaN, undefined, Infinity]) assert.strictEqual(C.countdown(x), 'Ready');
   assert(!C.hire(s, 'ned')); s.level = 4; assert(!C.hire(s, 'ned'), 'Kuki first'); assert(C.hire(s, 'kuki') && C.hire(s, 'ned')); assert(!C.hire(s, 'james')); assert.strictEqual(C.atDoor(s), null);
   C.tick(s, T0 + 90 * day - 1000); assert(!C.hire(s, 'james'), 'a second too early'); const ev = C.tick(s, T0 + 90 * day); assert.strictEqual(ev.filter(e => e.type === 'arrive' && e.who === 'james').length, 1); assert.strictEqual(C.atDoor(s), 'james');
-  assert(!C.tick(s, T0 + 91 * day).some(e => e.type === 'arrive'), 'told once'); C.tick(s, T0 + 131 * day); assert(!C.hire(s, 'racuch') && !C.hire(s, 'glen'), 'nobody jumps the queue'); const c = s.coins; assert(C.hire(s, 'james')); assert.strictEqual(c - s.coins, 100); assert(C.hire(s, 'glen') && C.hire(s, 'racuch')); assert.strictEqual(C.nextPig(s), null);
+  assert(!C.tick(s, T0 + 91 * day).some(e => e.type === 'arrive'), 'told once'); C.tick(s, T0 + 131 * day); assert(!C.hire(s, 'racuch') && !C.hire(s, 'glen'), 'nobody jumps the queue'); const c = s.coins; assert(C.hire(s, 'james')); assert.strictEqual(c - s.coins, D.STAFF.james.cost[0]); assert(C.hire(s, 'glen') && C.hire(s, 'racuch')); assert.strictEqual(C.nextPig(s), null);
   // an old save keeps its pigs, and its clock starts now
   const old = JSON.parse(JSON.stringify(s)); delete old.since; delete old.staff.racuch; const q = C.load(old, T0 + 500 * day); assert.strictEqual(q.since, T0 + 500 * day); assert(q.staff.james && q.staff.glen); assert(!C.canHire(q, 'racuch')); assert.strictEqual(C.load({ since: 'x' }, T0).since, T0); assert.strictEqual(C.load({ since: T0 * 5 }, T0).since, T0);
 }

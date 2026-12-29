@@ -103,7 +103,7 @@
   // Called whenever something nice happens to a pig. Pays when it was the wish.
   C.grant = (s, id, k, v, ev) => {
     const w = s.wish[id]; if (!w || w.k !== k || w.v !== (v || '')) return 0;
-    const coins = 8 + 2 * s.level + (k === 'have' ? Math.round(F[v].price * .1) : 0); delete s.wish[id]; s.wishT[id] = 0; s.coins += coins; stat(s, 'wishes'); C.addBond(s, id, 3, ev);
+    const coins = 8 + 2 * s.level + (k === 'have' ? Math.round(F[v].price * .1) : 0); delete s.wish[id]; (s.wishT = s.wishT || {})[id] = 0; s.coins += coins; stat(s, 'wishes'); C.addBond(s, id, 3, ev);
     ev && ev.push({ type: 'wish', who: id, coins }); return coins;
   };
   C.stepRooms = (s, dt) => { s.wishT = s.wishT || {}; for (const id of C.team(s)) { if (s.wish[id]) continue; s.wishT[id] = (s.wishT[id] || 0) + dt; if (s.wishT[id] >= D.ROOM.wishEvery) C.makeWish(s, id); } };

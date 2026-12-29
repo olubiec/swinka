@@ -20,6 +20,8 @@
     oven: { name: 'Brick oven', verb: 'Bake', level: 3 }
   };
   D.PORTIONS = 2;
+  // Tapping a busy station takes `step` seconds off a batch, but never more than `max` of its cooking time.
+  D.STIR = { step: .6, max: .3 };
   // Cooking by hand: three steps, stop the marker on the green (good, 1 point) or on the gold (perfect, 2 points).
   // Widths are parts of the bar, speed is bars per second. A batch that was not prepared is a plain batch, never a worse one.
   D.PREP = {
@@ -28,30 +30,30 @@
   };
   // need = vegetables for one batch of two portions; price is per portion
   D.DISHES = {
-    garden_salad: { name: 'Garden salad', at: 'board', need: { romaine_lettuce: 1, carrot: 1 }, time: 6, price: 9, level: 1 },
-    carrot_soup: { name: 'Carrot soup', at: 'pot', need: { carrot: 3 }, time: 10, price: 12, level: 2 },
-    cucumber_rolls: { name: 'Cucumber rolls', at: 'board', need: { cucumber: 2, carrot: 1 }, time: 9, price: 13, level: 2 },
-    carrot_muffin: { name: 'Carrot muffin', at: 'oven', need: { carrot: 4 }, time: 16, price: 16, level: 3 },
-    parsley_bread: { name: 'Parsley bread', at: 'oven', need: { parsley: 3 }, time: 19, price: 18, level: 3 },
-    tomato_soup: { name: 'Tomato soup', at: 'pot', need: { cherry_tomato: 3, parsley: 1 }, time: 18, price: 21, level: 4 },
-    herb_noodles: { name: 'Herb noodles', at: 'pot', need: { parsley: 2, carrot: 2 }, time: 20, price: 23, level: 5 },
-    veggie_wrap: { name: 'Kale wrap', at: 'board', need: { kale: 2, cucumber: 2 }, time: 16, price: 25, level: 5 },
-    stuffed_pepper: { name: 'Stuffed pepper', at: 'oven', need: { bell_pepper: 2, parsley: 1 }, time: 26, price: 28, level: 6 },
-    pepper_chili: { name: 'Pepper chili', at: 'pot', need: { bell_pepper: 2, cherry_tomato: 2 }, time: 28, price: 31, level: 7 },
-    zucchini_tart: { name: 'Zucchini tart', at: 'oven', need: { zucchini: 3 }, time: 32, price: 34, level: 8 },
-    green_stew: { name: 'Green stew', at: 'pot', need: { zucchini: 2, kale: 2 }, time: 30, price: 36, level: 8 },
-    rainbow_bowl: { name: 'Rainbow bowl', at: 'board', need: { carrot: 1, cucumber: 1, bell_pepper: 1, romaine_lettuce: 1 }, time: 24, price: 40, level: 9 },
-    blueberry_pie: { name: 'Blueberry pie', at: 'oven', need: { blueberry: 4 }, time: 38, price: 45, level: 10 },
-    berry_parfait: { name: 'Berry parfait', at: 'board', need: { blueberry: 3 }, time: 26, price: 43, level: 11 },
-    garden_pizza: { name: 'Garden pizza', at: 'oven', need: { cherry_tomato: 3, bell_pepper: 1, parsley: 1 }, time: 40, price: 50, level: 12 },
-    party_cake: { name: 'Party cake', at: 'oven', need: { carrot: 4, blueberry: 4 }, time: 55, price: 64, level: 14 }
+    garden_salad: { name: 'Garden salad', at: 'board', need: { romaine_lettuce: 1, carrot: 1 }, time: 6, price: 7, level: 1 },
+    carrot_soup: { name: 'Carrot soup', at: 'pot', need: { carrot: 3 }, time: 10, price: 9, level: 2 },
+    cucumber_rolls: { name: 'Cucumber rolls', at: 'board', need: { cucumber: 2, carrot: 1 }, time: 9, price: 10, level: 2 },
+    carrot_muffin: { name: 'Carrot muffin', at: 'oven', need: { carrot: 4 }, time: 16, price: 12, level: 3 },
+    parsley_bread: { name: 'Parsley bread', at: 'oven', need: { parsley: 3 }, time: 19, price: 14, level: 3 },
+    tomato_soup: { name: 'Tomato soup', at: 'pot', need: { cherry_tomato: 3, parsley: 1 }, time: 18, price: 16, level: 4 },
+    herb_noodles: { name: 'Herb noodles', at: 'pot', need: { parsley: 2, carrot: 2 }, time: 20, price: 18, level: 5 },
+    veggie_wrap: { name: 'Kale wrap', at: 'board', need: { kale: 2, cucumber: 2 }, time: 16, price: 19, level: 5 },
+    stuffed_pepper: { name: 'Stuffed pepper', at: 'oven', need: { bell_pepper: 2, parsley: 1 }, time: 26, price: 22, level: 6 },
+    pepper_chili: { name: 'Pepper chili', at: 'pot', need: { bell_pepper: 2, cherry_tomato: 2 }, time: 28, price: 24, level: 7 },
+    zucchini_tart: { name: 'Zucchini tart', at: 'oven', need: { zucchini: 3 }, time: 32, price: 27, level: 8 },
+    green_stew: { name: 'Green stew', at: 'pot', need: { zucchini: 2, kale: 2 }, time: 30, price: 28, level: 8 },
+    rainbow_bowl: { name: 'Rainbow bowl', at: 'board', need: { carrot: 1, cucumber: 1, bell_pepper: 1, romaine_lettuce: 1 }, time: 24, price: 31, level: 9 },
+    blueberry_pie: { name: 'Blueberry pie', at: 'oven', need: { blueberry: 4 }, time: 38, price: 35, level: 10 },
+    berry_parfait: { name: 'Berry parfait', at: 'board', need: { blueberry: 3 }, time: 26, price: 33, level: 11 },
+    garden_pizza: { name: 'Garden pizza', at: 'oven', need: { cherry_tomato: 3, bell_pepper: 1, parsley: 1 }, time: 40, price: 39, level: 12 },
+    party_cake: { name: 'Party cake', at: 'oven', need: { carrot: 4, blueberry: 4 }, time: 55, price: 50, level: 14 }
   };
   D.STOCK_CAP = 12;         // portions of one dish
   D.VEG_CAP = 99;
-  D.PLOT_COST = [0, 0, 0, 40, 90, 200, 500, 1200, 2600, 5000, 9000, 15000];
-  D.TABLE_COST = [0, 0, 80, 400, 1800, 7000];
+  D.PLOT_COST = [0, 0, 0, 40, 90, 250, 700, 1800, 3500, 6500, 11000, 18000];
+  D.TABLE_COST = [0, 0, 80, 600, 3000, 10000];
   D.TABLE_LEVEL = [1, 1, 3, 5, 7, 9];
-  D.UPGRADE_COST = [120, 900, 4500, 16000];         // station level 1->2, 2->3 ...
+  D.UPGRADE_COST = [120, 1500, 6500, 22000];         // station level 1->2, 2->3 ...
   D.STATION_SLOTS = [1, 2, 2, 3, 3];
   D.STATION_SPEED = [1, 1, 1.35, 1.35, 1.8];
   D.SPAWN = 7;              // seconds between guests
@@ -60,34 +62,37 @@
   D.XP_BASE = 14; D.XP_POW = 2;
   // The order is the order in which the pigs join: each one waits for the one before.
   D.STAFF = {
-    kuki: { name: 'Kuki', job: 'Gardener', text: 'Harvests ripe beds and plants again', steps: ['Harvests ripe beds and plants again (every 6 s)', 'Learns stock control: balances crops & caps at 99 (every 3.8 s)', 'Master gardener: prioritizes guest & party orders (every 2.2 s)'], about: 'Lives here from the first day.', level: 2, cost: [90, 1800, 12000], every: [6, 3.8, 2.2] },
-    ned: { name: 'Ned', job: 'Cook', text: 'Cooks what guests are asking for', steps: ['Cooks what guests are asking for (every 6 s)', 'Cooks faster and keeps the counter stocked (every 4 s)', 'Master chef: lightning-fast kitchen (every 2.4 s)'], about: 'Kuki\u2019s best friend. Never far away.', level: 4, cost: [260, 3500, 20000], every: [6, 4, 2.4] },
-    james: { name: 'James', job: 'Cashier', text: 'Bigger tips, and earns while you are away', steps: ['+15% tips, and earns while you are away', '+30% tips and better offline earnings', 'Master cashier: +50% tips and top offline pay'], about: 'Counts everything twice.', level: 5, cost: [100, 8000, 30000], tip: [0.15, 0.3, 0.5] },
-    glen: { name: 'Glen', job: 'Waiter', text: 'Carries dishes to the tables', steps: ['Carries dishes to waiting tables (every 5 s)', 'Quicker feet between tables (every 3.2 s)', 'Master waiter: serves almost at once (every 1.8 s)'], about: 'Quick feet, quiet voice.', level: 6, cost: [100, 10000, 36000], every: [5, 3.2, 1.8] },
-    racuch: { name: 'Racuch', job: 'Host', text: 'More guests, and they wait longer', steps: ['+20% more guests, and they wait longer', '+40% more guests and patience', 'Master host: +70% more guests and patience'], about: 'Knows every guest by name.', level: 7, cost: [100, 12000, 45000], host: [0.2, 0.4, 0.7] }
+    kuki: { name: 'Kuki', job: 'Gardener', text: 'Harvests ripe beds and plants again', steps: ['Harvests ripe beds and plants again (every 6 s)', 'Learns stock control: balances crops & caps at 99 (every 3.8 s)', 'Master gardener: prioritizes guest & party orders (every 2.2 s)'], about: 'Lives here from the first day.', level: 2, cost: [90, 2500, 14000], every: [6, 3.8, 2.2] },
+    ned: { name: 'Ned', job: 'Cook', text: 'Cooks what guests are asking for', steps: ['Cooks what guests are asking for (every 6 s)', 'Cooks faster and keeps the counter stocked (every 4 s)', 'Master chef: lightning-fast kitchen (every 2.4 s)'], about: 'Kuki\u2019s best friend. Never far away.', level: 4, cost: [260, 5000, 24000], every: [6, 4, 2.4] },
+    james: { name: 'James', job: 'Cashier', text: 'Bigger tips, and earns while you are away', steps: ['+8% tips, and earns while you are away', '+15% tips and better offline earnings', 'Master cashier: +25% tips and top offline pay'], about: 'Counts everything twice.', level: 5, cost: [2000, 10000, 32000], tip: [0.08, 0.15, 0.25] },
+    glen: { name: 'Glen', job: 'Waiter', text: 'Carries dishes to the tables', steps: ['Carries dishes to waiting tables (every 5 s)', 'Quicker feet between tables (every 3.2 s)', 'Master waiter: serves almost at once (every 1.8 s)'], about: 'Quick feet, quiet voice.', level: 6, cost: [3000, 12000, 40000], every: [5, 3.2, 1.8] },
+    racuch: { name: 'Racuch', job: 'Host', text: 'More guests, and they wait longer', steps: ['+20% more guests, and they wait longer', '+40% more guests and patience', 'Master host: +70% more guests and patience'], about: 'Knows every guest by name.', level: 7, cost: [4000, 15000, 48000], host: [0.2, 0.4, 0.7] }
   };
   // Who comes when: real days since the first start of the game. The clock also runs while the game is closed, a pig waits
   // at the door until somebody opens, and nobody jumps the queue. Kuki and Ned are here from the start (Ned cooks from level 4).
   D.ARRIVALS = { kuki: 0, ned: 0, james: 90, glen: 105, racuch: 130 };
   // While the game is closed: one hour brings (base + perPig * pigs) average dishes, James adds to it. At most maxH hours.
-  D.OFFLINE = { maxH: 6, minSec: 120, base: 3, perPig: 2, alone: .5, james: .25 };
+  D.OFFLINE = { maxH: 6, minSec: 120, base: 2, perPig: 1.2, alone: .5, james: .25 };
   // Nobody touched the game for `after` seconds: guests come this many times less often (the Windows app can stay open all day).
   D.QUIET = { after: 600, slower: 25 };
   // You brought the dish while more than `part` of the patience was left: bigger tip. Helpers do not get it.
   D.QUICK = { part: .6, tip: .15 };
+  // Tips on top of the menu price: one per cent for every `charm` points of charm, `heart` per friendship heart, `fav` for the
+  // favourite dish. Every `crowd` points of charm bring as many guests again as come to an empty room.
+  D.TIP = { charm: 250, heart: .02, fav: .25, crowd: 160 };
   // Every level after `from` adds charm: the town talks about the bistro.
   D.FAME = { from: 14, charm: 1 };
   // Rush hour: the player starts it. Grade g brings guests[0] + guests[1] * g guests, one every `every` seconds, with less patience
   // each grade: [first grade, change per grade, limit]. They order anything on the menu, not only what is ready.
   // pace: every grade walks and eats this much faster.
   // need = part of the guests served for 1, 2, 3 stars; pay = bonus in average menu prices per guest. `pass` stars open the next grade.
-  D.RUSH = { level: 4, grades: 20, guests: [5, 3], every: [3.6, -.18, .8], patience: [38, -1.6, 9], pace: .08, need: [.6, .8, 1], pay: [.3, .6, 1.2], pass: 2, rest: 480, again: 60 };
+  D.RUSH = { level: 4, grades: 20, guests: [5, 3], every: [3.6, -.18, .8], patience: [38, -1.6, 9], pace: .08, need: [.6, .8, 1], pay: [.2, .4, .8], pass: 2, rest: 480, again: 60 };
   // Party orders: pays `pay` times the menu price; seconds until the next one after a delivery, and after sending one away.
-  D.ORDER = { level: 3, pay: 2.5, next: 300, swap: 60 };
+  D.ORDER = { level: 3, pay: 2, next: 300, swap: 60 };
   // Recipe stars: batches cooked before a star can be earned, its price in menu prices of the dish, and what a star adds to the dish.
   D.RECIPE = { cooked: [5, 15, 40, 90, 180], cost: [15, 50, 150, 500, 1800], more: .08 };
   // A feast for the whole town adds charm for good. The next one costs `grow` of the first price more, so coins never run out of use.
-  D.FEAST = { level: 12, cost: 12000, grow: .5, charm: 1 };
+  D.FEAST = { level: 12, cost: 9000, grow: .25, charm: 1 };
   D.GUESTS = {
     olive: { name: 'Olive', fav: 'garden_salad', note: 'Comes for lunch, stays for the window seat.' },
     domino: { name: 'Domino', fav: 'carrot_soup', note: 'Counts the floor tiles while waiting.' },
