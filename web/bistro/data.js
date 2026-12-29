@@ -209,6 +209,13 @@
   D.PICTURE_COINS = 60;
   D.PICTURE_SIZE = { small: 0.5, pigs: 1, big: 2.5 };
   D.DAY_SECONDS = 420;      // one day in the game
+  // Shown once after an update. `v` is the app version. No spoilers: name nothing a player has not met yet.
+  D.NEWS = { v: '3.1.0', items: [
+    ['i_place_garden', 'Jobs for your pigs', 'Choose who does what and train them. Find it in Shop, Pigs.'],
+    ['dish_carrot_soup', 'Cooking by hand', 'New little games at the stations. Every dish can turn out in more ways than one, so watch your step.'],
+    ['i_clover', 'Fairer coins', 'Coins come more slowly now, so every purchase counts.'],
+    ['i_upgrade_arrow', 'Updates', 'The update check now works by itself when the game starts.']
+  ] };
   if (typeof module !== 'undefined') module.exports = D;
   root.DATA = D;
 })(typeof window !== 'undefined' ? window : globalThis);

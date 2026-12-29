@@ -150,5 +150,8 @@ const missingArt = world.items.filter(w => w.prop_of && !(atlas.items && atlas.i
 if (missingArt.length) console.warn('warning missing_art (prop_of without atlas entry): ' + JSON.stringify(missingArt));
 console.log('placeable price sum: ' + sink);
 
+const app = fs.readFileSync(path.join(root, 'src/Cuy/Properties/AssemblyInfo.cs'), 'utf8').match(/AssemblyVersion\("(\d+\.\d+\.\d+)/)[1];
+need(require(path.join(root, 'web/bistro/data.js')).NEWS.v === app, 'the news window must name the app version ' + app);
+
 if (problems.length) { console.error(problems.filter(Boolean).join('\n')); console.error(problems.filter(Boolean).length + ' problems'); process.exit(1); }
 console.log('data-check: ok (' + np.pigs.length + ' pigs, ' + farm.crops.length + ' crops, ' + world.items.length + ' placeables, ' + Object.keys(pigRooms.themes).length + ' pig room themes)');

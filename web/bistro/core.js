@@ -19,7 +19,7 @@
     light: { time: 'auto', tone: 'warm', dim: 1, glow: 1, flicker: true },
     records: { s1_poranek: 1 }, music: { rec: 's1_poranek', player: 'player_turntable', vol: .5, shuffle: false, repeat: false }, told: {},
     art: {}, framed: null, mini: { day: '', n: 0, best: {} }, seed: 'carrot',
-    settings: { music: true, sound: true, hand: true }
+    settings: { music: true, sound: true, hand: true }, news: D.NEWS.v
   });
 
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -62,6 +62,7 @@
     if (isObj(raw.decor)) for (const g of keys(D.DECOR)) { const it = D.DECOR[g].items[raw.decor[g]]; if (it && (!it[1] || s.owned[raw.decor[g]])) s.decor[g] = raw.decor[g]; }
     if (isObj(raw.order) && isObj(raw.order.need) && keys(raw.order.need).length && keys(raw.order.need).every(k => D.DISHES[k])) s.order = { need: counts(raw.order.need, D.DISHES, D.STOCK_CAP), coins: num(raw.order.coins, 50), who: D.GUESTS[raw.order.who] ? raw.order.who : 'olive' };
     s.seen = num(raw.seen, 0, 1e14);
+    s.news = typeof raw.news === 'string' ? raw.news.slice(0, 20) : '';
     if (isObj(raw.rush)) { const r = raw.rush, b = counts(r.best, null, 3); s.rush.grade = Math.max(1, Math.floor(num(r.grade, 1, D.RUSH.grades))); for (let g = 1; g <= s.rush.grade; g++) if (b[g]) s.rush.best[g] = b[g]; s.rush.at = Math.min(num(r.at, 0, 1e14), now + D.RUSH.rest * 1000); }
     s.orderAt = Math.min(num(raw.orderAt, 0, 1e14), now + D.ORDER.next * 1000);
     if (isObj(raw.art)) for (const k of keys(raw.art)) if (isObj(raw.art[k])) { const a = raw.art[k], b = typeof a.b === 'string' && a.b.length < 4000 ? a.b : ''; if (a.done || b) s.art[k] = { b: a.done ? '' : b, n: num(a.n, 0), done: !!a.done, paid: !!a.done }; }

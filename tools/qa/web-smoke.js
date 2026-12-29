@@ -178,6 +178,10 @@ setTimeout(() => { console.error('timeout'); process.exit(1); }, 170000).unref()
   // the save survives a reload
   const mark = () => ev(() => GAME.s.level + ':' + GAME.s.framed), was = await ev(() => { GAME.save(); return GAME.s.level + ':' + GAME.s.framed; });
   await p.reload(); await wait(1200); assert.equal(await mark(), was, 'save survives');
+  // after an update the news window shows once; a new player never sees it (checked above: help comes first)
+  await ev(() => { GAME.save(); const raw = JSON.parse(localStorage.getItem('cuy-bistro-1')); delete raw.news; GAME.s.news = ''; });
+  await p.reload(); await p.waitForSelector('#sheet:not([hidden])'); assert.equal(await p.textContent('#sheet h2'), 'What is new'); await shot('news'); await p.tap('#sheet [data-act=close]');
+  await p.reload(); await wait(1200); assert(!(await p.isVisible('#sheet') && await p.textContent('#sheet h2') === 'What is new'), 'the news shows only once');
   // other screens
   for (const [w, h] of [[320, 568], [360, 640], [430, 932], [820, 1180], [1280, 800]]) {
     const q = await mk(w, h); await q.goto(url); await q.waitForSelector('#sheet:not([hidden])'); await q.click('#sheet .close');
