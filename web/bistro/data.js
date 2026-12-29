@@ -34,7 +34,11 @@
     // heat: hold to turn the flame up, let go to cool; keep the marker in a drifting zone. The score is the share of time inside.
     heat: { zone: .3, level: .005, star: .012, min: .2, wave: .9, waveLevel: .03, swing: .25, lift: 2.4, len: 5, grace: .8, gold: .6, ok: .35 },
     // order: remember which vegetables go in, then tap them back.
-    order: { n: 3, every: 5, show: 1, each: .35, star: .15 }
+    order: { n: 3, every: 5, show: 1, each: .35, star: .15 },
+    // a failed step (0 points) goes wrong in its own way: [name, look]. Where there are two, the first is too little, the second too much.
+    flaws: { Wash: [['Gritty', 'raw'], ['Bruised', 'mess']], Chop: [['Chunky', 'mess'], ['Mushy', 'mess']], Plate: [['Messy plate', 'mess']], Season: [['Odd taste', 'mess']], Simmer: [['Lukewarm', 'raw'], ['Scorched', 'burnt']], Knead: [['Lumpy', 'mess'], ['Tough', 'mess']], Shape: [['Lopsided', 'mess']], Bake: [['Underbaked', 'raw'], ['Burnt', 'burnt']] },
+    praise: { board: 'Crisp and colourful', pot: 'Rich and steaming', oven: 'A golden crust' },
+    botchAt: 2, botch: 1 // this many failed steps spoil the batch: it gives this many portions fewer
   };
   // need = vegetables for one batch of two portions; price is per portion
   D.DISHES = {

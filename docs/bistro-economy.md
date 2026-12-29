@@ -21,7 +21,7 @@ All numbers are in `web/bistro/data.js` and `furniture.js`. After a change run `
 
 ## Skill
 
-- Cooking by hand (`PREP`): each station has three steps, each a different small game (stop the marker, tap the notes in time, hold inside a moving zone, repeat a shown order). A perfect batch gives 3 portions instead of 2, a good one is ready 25% sooner, a miss costs nothing. Every recipe star makes them a little easier, dishes from higher levels are harder.
+- Cooking by hand (`PREP`): each station has three steps, each a different small game (stop the marker, tap the notes in time, hold inside a moving zone, repeat a shown order). A perfect batch gives 3 portions instead of 2, a good one is ready 25% sooner, one missed step costs nothing. Two missed steps spoil the batch (burnt, lumpy, lukewarm...): 1 portion instead of 2, and the game ends at once. Each failed step is named after what went wrong. Every recipe star makes them a little easier, dishes from higher levels are harder.
 - Quick service (`QUICK`): serving by hand while more than 60% of the patience is left adds a tip. Helpers do not get it.
 - Tips (`TIP`): charm (1% per 2.5 points), friendship (2% a heart), James (8 to 25%), the favourite dish (25%) and quick service (15%). Charm also brings more guests.
 - Tapping a busy station (`STIR`) takes off at most 30% of a batch.

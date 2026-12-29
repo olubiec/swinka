@@ -63,6 +63,16 @@ for (const g in D.GUESTS) assert(D.DISHES[D.GUESTS[g].fav], 'favourite of ' + g)
     C.collect(l, 'board', T0 + 7000, []); assert.strictEqual(l.stock.garden_salad, n, 'survives a reload');
   }
   const s = C.newState(T0); C.cook(s, 'garden_salad', T0); const j = s.stations.board.jobs[0]; C.collect(s, 'board', T0 + 7000, []); C.prepare(s, j, 6); assert.strictEqual(s.stock.garden_salad, 3, 'a helper collected it first');
+  { // two failed steps spoil the batch: one portion less, on the stove, after a reload, or already on the counter
+    const q = C.newState(T0); C.cook(q, 'garden_salad', T0); const w = q.stations.board.jobs[0], d = w.dur;
+    assert.strictEqual(C.prepare(q, w, 2, P.botchAt), 'botched'); assert.strictEqual(w.dur, d); assert.strictEqual(C.pending(q, 'garden_salad'), 1);
+    const l = C.load(JSON.parse(JSON.stringify(q)), T0); C.collect(l, 'board', T0 + 7000, []); assert.strictEqual(l.stock.garden_salad, 1);
+    const h = C.newState(T0); C.cook(h, 'garden_salad', T0); const x = h.stations.board.jobs[0]; C.collect(h, 'board', T0 + 7000, []); C.prepare(h, x, 0, 3); assert.strictEqual(h.stock.garden_salad, 1);
+    assert.strictEqual(C.flaw('stop', null, .2, .5), 0); assert.strictEqual(C.flaw('stop', null, .8, .5), 1);
+    for (const hold of [true, false]) { const g = C.heatNew(q, 'garden_salad'); while (!C.heatStep(g, hold, .05)); assert.strictEqual(C.flaw('heat', g), +hold, 'too hot or too cold'); }
+    const b = C.beatNew(q, 'garden_salad'); assert.strictEqual(C.flaw('beat', b), 0); for (let i = 0; i < 9; i++) C.beatTap(b, 0); assert.strictEqual(C.flaw('beat', b), 1);
+    for (const at in D.STATIONS) { assert(P.praise[at]); for (const [name, kind] of P.steps[at]) { assert(P.flaws[name], name); if (kind !== 'order') assert(P.flaws[name].length === 2 || kind === 'beat', name); } }
+  }
   for (const at in D.STATIONS) { assert.strictEqual(P.steps[at].length, 3); for (const [, k] of P.steps[at]) assert(['stop', 'beat', 'heat', 'order'].includes(k)); }
   for (const dish in D.DISHES) for (let n = 0; n < 20; n++) { // the other games: playable well, not by holding or mashing
     const q = C.newState(1e12), b = C.beatNew(q, dish);

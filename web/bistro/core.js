@@ -42,7 +42,7 @@
     for (const k of keys(s.stations)) {
       const r = isObj(raw.stations) && raw.stations[k]; if (!isObj(r)) continue;
       const st = s.stations[k]; st.lv = Math.max(1, Math.floor(num(r.lv, 1, 5)));
-      if (Array.isArray(r.jobs)) st.jobs = r.jobs.filter(j => isObj(j) && D.DISHES[j.dish] && D.DISHES[j.dish].at === k).slice(0, C.slots(s, k)).map(j => ({ dish: j.dish, start: Math.min(num(j.start, now, 1e14), now), dur: num(j.dur, 5, 600), extra: j.extra ? D.PREP.extra : 0, stirred: num(j.stirred, 0, 600) }));
+      if (Array.isArray(r.jobs)) st.jobs = r.jobs.filter(j => isObj(j) && D.DISHES[j.dish] && D.DISHES[j.dish].at === k).slice(0, C.slots(s, k)).map(j => ({ dish: j.dish, start: Math.min(num(j.start, now, 1e14), now), dur: num(j.dur, 5, 600), extra: j.extra > 0 ? D.PREP.extra : j.extra < 0 ? -D.PREP.botch : 0, stirred: num(j.stirred, 0, 600) }));
     }
     s.tables.forEach((t, i) => { if (raw.tables && raw.tables[i] && raw.tables[i].open) t.open = true; });
     s.recipes = counts(raw.recipes, D.DISHES, D.RECIPE.cost.length); s.feasts = Math.floor(num(raw.feasts, 0, 200));
@@ -190,14 +190,15 @@
   C.beatPoints = g => { const n = g.hit.length - g.stray; return n >= g.notes.length ? 2 : n >= g.notes.length - 1 ? 1 : 0; };
   C.heatNew = (s, dish) => {
     const H = D.PREP.heat;
-    return { x: .3, v: 0, t: 0, in: 0, phase: C.rnd() * Math.PI * 2, w: H.wave + H.waveLevel * lvl(dish), zone: Math.max(H.min, H.zone - H.level * lvl(dish) + H.star * C.stars(s, dish)) };
+    return { x: .3, v: 0, t: 0, in: 0, under: 0, over: 0, phase: C.rnd() * Math.PI * 2, w: H.wave + H.waveLevel * lvl(dish), zone: Math.max(H.min, H.zone - H.level * lvl(dish) + H.star * C.stars(s, dish)) };
   };
   C.heatMid = g => .5 + D.PREP.heat.swing * Math.sin(g.t * g.w + g.phase);
   C.heatStep = (g, hold, dt) => { // returns true when the time is up
     const H = D.PREP.heat;
     g.v = (g.v + (hold ? H.lift : -H.lift) * dt) * Math.pow(.1, dt); g.x += g.v * dt;
     if (g.x < 0 || g.x > 1) { g.x = g.x < 0 ? 0 : 1; g.v = 0; }
-    g.t += dt; if (g.t > H.grace && Math.abs(g.x - C.heatMid(g)) <= g.zone / 2) g.in += dt;
+    g.t += dt;
+    if (g.t > H.grace) { const off = g.x - C.heatMid(g); if (Math.abs(off) <= g.zone / 2) g.in += dt; else if (off > 0) g.over += dt; else g.under += dt; }
     return g.t >= H.grace + H.len;
   };
   C.heatPoints = g => { const v = g.in / D.PREP.heat.len; return v >= D.PREP.heat.gold ? 2 : v >= D.PREP.heat.ok ? 1 : 0; };
@@ -210,8 +211,15 @@
   };
   C.orderTap = (g, v) => { if (g.at >= g.seq.length) return false; const ok = g.seq[g.at] === v; if (ok) g.at++; else g.bad++; return ok; };
   C.orderPoints = g => g.at < g.seq.length ? 0 : g.bad === 0 ? 2 : g.bad === 1 ? 1 : 0;
-  C.prepare = (s, job, points) => {
+  // which way a failed step went: 0 too little, 1 too much (see D.PREP.flaws)
+  C.flaw = (kind, g, x, mid) => kind === 'stop' ? +(x > mid) : kind === 'beat' ? +(g.stray > g.notes.length - g.hit.length) : kind === 'heat' ? +(g.over > g.under) : 0;
+  C.prepare = (s, job, points, failed) => {
     if (job.hand) return ''; job.hand = true;
+    if (failed >= D.PREP.botchAt) {
+      if (s.stations[D.DISHES[job.dish].at].jobs.includes(job)) job.extra = -D.PREP.botch;
+      else s.stock[job.dish] = Math.max(0, (s.stock[job.dish] || 0) - D.PREP.botch);
+      return 'botched';
+    }
     const best = points >= D.PREP.best; if (points < D.PREP.fine) return 'plain';
     if (s.stations[D.DISHES[job.dish].at].jobs.includes(job)) { job.dur *= D.PREP.faster; if (best) job.extra = D.PREP.extra; }
     else if (best) s.stock[job.dish] = Math.min(D.STOCK_CAP, (s.stock[job.dish] || 0) + D.PREP.extra); // a helper took it off the stove already

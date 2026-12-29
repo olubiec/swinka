@@ -57,7 +57,7 @@ function run(name, days, seed0, old) { // old: the game was started this many da
     const w = s.tables.findIndex(t => t.phase === 'wait' && s.stock[t.dish] > 0); if (w >= 0) { where = 'bistro'; return C.serve(s, w, []); }
     const lv = () => []; if (keys(s.stations).some(a => flow('levels', () => C.collect(s, a, now, lv())).length)) { where = 'kitchen'; return; }
     const want = s.tables.filter(t => t.phase === 'wait').map(t => t.dish).concat(C.dishes(s).filter(d => (s.stock[d] || 0) < (s.order && s.order.need[d] || 0)), C.dishes(s).filter(d => (s.stock[d] || 0) < 3).reverse());
-    const d = want.find(x => !C.whyNot(s, x)); if (d) { where = 'kitchen'; C.cook(s, d, now); let p = 0; for (let i = 0; i < 3; i++) { const r = C.rnd(); p += r < P.hand[0] ? 2 : r < P.hand[0] + P.hand[1] ? 1 : 0; } C.prepare(s, s.stations[D.DISHES[d].at].jobs.slice(-1)[0], p); return 'hand'; }
+    const d = want.find(x => !C.whyNot(s, x)); if (d) { where = 'kitchen'; C.cook(s, d, now); let p = 0, bad = 0; for (let i = 0; i < 3; i++) { const r = C.rnd(), n = r < P.hand[0] ? 2 : r < P.hand[0] + P.hand[1] ? 1 : 0; p += n; if (!n) bad++; } C.prepare(s, s.stations[D.DISHES[d].at].jobs.slice(-1)[0], p, bad); return 'hand'; }
     const r = s.plots.findIndex(p => p.crop && C.growth(p, now) >= 1); if (r >= 0) { where = 'garden'; return C.harvest(s, r, now); }
     const f = s.plots.findIndex(p => p.open && !p.crop); if (f >= 0) { where = 'garden'; return C.plant(s, f, C.wantCrop(s), now); }
     if (C.orderReady(s)) return flow('orders', () => C.deliver(s, []));
