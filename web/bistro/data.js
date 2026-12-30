@@ -212,7 +212,7 @@
   D.PICTURE_SIZE = { small: 0.5, pigs: 1, big: 2.5 };
   D.DAY_SECONDS = 420;      // one day in the game
   // Shown once after an update. `v` is the app version. No spoilers: name nothing a player has not met yet.
-  D.NEWS = { v: '3.1.1', items: [['i_check', 'Simpler settings', 'The button that erased the whole bistro is gone.']] };
+  D.NEWS = { v: '3.2.0', items: [['i_sparkle', 'Livelier cooking', 'A short countdown before every step, and the kitchen now moves while you cook.']] };
   if (typeof module !== 'undefined') module.exports = D;
   root.DATA = D;
 })(typeof window !== 'undefined' ? window : globalThis);
