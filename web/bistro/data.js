@@ -25,6 +25,8 @@
   // Cooking by hand: three steps, each a small game worth 0, 1 or 2 points. A batch that was not prepared is a plain batch, never a worse one.
   // The higher the dish's level, the harder every game; each recipe star makes it a bit easier.
   D.PREP = {
+    // before every step: count from n, so many seconds a number; then how long its verdict stays
+    count: { n: 3, each: .55, verdict: 1 },
     steps: { board: [['Wash', 'heat'], ['Chop', 'beat'], ['Plate', 'order']], pot: [['Chop', 'beat'], ['Season', 'order'], ['Simmer', 'heat']], oven: [['Knead', 'beat'], ['Shape', 'order'], ['Bake', 'stop']] },
     fine: 3, best: 5, faster: .75, extra: 1, // points needed for a good and for a perfect batch, and what they give
     // stop: stop the marker on the green (1) or the gold (2). Widths are parts of the bar, speed is bars per second.

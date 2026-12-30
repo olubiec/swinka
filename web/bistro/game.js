@@ -1,7 +1,7 @@
 // Screens, touch and the main loop.
 (function () {
   'use strict';
-  const D = window.DATA, C = window.CORE, S = window.SCENE, A = window.ATLAS, SND = window.SOUND, RS = window.ROOMS;
+  const D = window.DATA, C = window.CORE, PS = window.PREPSCENE, S = window.SCENE, A = window.ATLAS, SND = window.SOUND, RS = window.ROOMS;
   const $ = q => document.querySelector(q), KEY = 'cuy-bistro-1', keys = Object.keys;
   let s, sheet = null, seen = {}, warned = {};
 
@@ -143,32 +143,42 @@
     const why = p.done === 'botched' ? `${RESULT.botched[0]}: ${bad.map(f => f[0].toLowerCase()).join(' and ')}. ` : bad.length ? `A bit ${last[0].toLowerCase()}. ` : full ? D.PREP.praise[at] + '. ' : '';
     return { title, look, text: why + RESULT[p.done][1]() };
   }
-  function startPrep(d, job) { prep = { d, job, points: [], flaws: [], x: 0, t: 0, last: 0, wait: 0 }; aim(); open('prep'); requestAnimationFrame(movePrep); }
+  function startPrep(d, job) { prep = { d, job, points: [], flaws: [], x: 0, t: 0, last: 0, wait: 0 }; PS.reset(); aim(); open('prep'); requestAnimationFrame(movePrep); }
   const stepOf = p => D.PREP.steps[D.DISHES[p.d].at][Math.min(p.points.length, 2)];
-  function aim() { const p = prep, k = stepOf(p)[1]; p.kind = k; p.t = 0; p.x = 0; p.wait = 0; p.hold = false; p.mid = .28 + Math.random() * .56; p.g = k === 'beat' ? C.beatNew(s, p.d) : k === 'heat' ? C.heatNew(s, p.d) : k === 'order' ? C.orderNew(s, p.d) : null; }
+  function aim() { const p = prep, k = stepOf(p)[1]; p.kind = k; p.t = 0; p.x = 0; p.wait = 0; p.hold = false; p.thrown = []; p.count = D.PREP.count.n * D.PREP.count.each; p.tick = 0; p.mid = .28 + Math.random() * .56; p.g = k === 'beat' ? C.beatNew(s, p.d) : k === 'heat' ? C.heatNew(s, p.d) : k === 'order' ? C.orderNew(s, p.d) : null; }
   const pc = v => (v * 100).toFixed(2) + '%', zone = (mid, w, c) => `<i class="${c}" style="left:${pc(mid - w / 2)};width:${pc(w)}"></i>`;
-  const HINT = { stop: 'Stop on the gold', beat: 'Tap when the marker is on a note', heat: 'Hold to push up, let go to drop. Stay in the green', order: 'Remember the order' };
+  const HINT = { stop: 'Stop on the gold', beat: 'Tap when it is under the knife', heat: 'Hold to push up, let go to drop. Stay in the green', order: 'Remember the order' };
+  const hint = (p, name) => name === 'Knead' ? 'Tap when the dough is under the paw' : HINT[p.kind];
+  // the scene of the step, with the countdown or the verdict on top of it
+  const stage = p => `<div class="stage"><canvas class="scene" width="${PS.W}" height="${PS.H}"></canvas>${pigEl(s.staff.ned ? 'ned' : 'kuki', p.wait && p.points[p.points.length - 1] ? 'happy' : 'idle')}${p.wait ? `<b class="stamp p${p.points[p.points.length - 1]}">${said(p)}!</b>` : p.count > 0 ? `<b class="count">${Math.ceil(p.count / D.PREP.count.each)}</b>` : ''}</div>`;
   const word = (p, i) => p.flaws[i] ? p.flaws[i][0] : WORD[p.points[i]];
   const said = p => word(p, p.points.length - 1);
   function prepBoard(p, name) {
-    const off = p.wait ? 'disabled' : '', main = `<button class="btn gold wide stop" ${off}>${name}</button>`, g = p.g;
+    const off = p.wait || p.count > 0 ? 'disabled' : '', main = `<button class="btn gold wide stop" ${off}>${name}</button>`, g = p.g;
     if (p.kind === 'order') {
-      const shown = p.t < g.show;
-      return `<div class="seq">${g.seq.map((v, i) => `<span class="${i < g.at ? 'done' : ''}">${shown || i < g.at ? ic('i_' + v, 2) : '?'}</span>`).join('')}</div><p aria-live="polite">${p.wait ? said(p) : shown ? HINT.order : 'Now tap them back'}</p><div class="ings">${g.items.map(v => `<button class="btn ing" data-v="${v}" ${off || shown ? 'disabled' : ''} aria-label="${D.CROPS[v].name}">${ic('i_' + v, 2)}</button>`).join('')}</div>`;
+      const ready = p.count <= 0, shown = ready && p.t < g.show;
+      return `<div class="seq">${g.seq.map((v, i) => `<span class="${i < g.at ? 'done' : ''}">${shown || i < g.at ? ic('i_' + v, 2) : '?'}</span>`).join('')}</div><p aria-live="polite">${p.wait ? said(p) : !ready || shown ? HINT.order : 'Now tap them back'}</p><div class="ings">${g.items.map(v => `<button class="btn ing" data-v="${v}" ${off || shown ? 'disabled' : ''} aria-label="${D.CROPS[v].name}">${ic('i_' + v, 2)}</button>`).join('')}</div>`;
     }
-    const bar = p.kind === 'beat' ? g.notes.map((v, i) => zone(v, g.window * 2, 'note' + (g.hit.includes(i) ? ' hit' : ''))).join('') : p.kind === 'heat' ? zone(C.heatMid(g), g.zone, 'ok zone') : zone(p.mid, D.PREP.good, 'ok') + zone(p.mid, C.prepGold(s, p.d), 'top');
-    return `<div class="gauge">${bar}<em style="left:${pc(p.kind === 'heat' ? g.x : p.x)}"></em></div>${p.kind === 'heat' ? `<div class="meter"><i style="width:${pc(Math.min(1, g.in / D.PREP.heat.len / D.PREP.heat.gold))}"></i></div>` : ''}<p aria-live="polite">${p.wait ? said(p) : HINT[p.kind]}</p>${main}`;
+    const bar = p.kind === 'beat' ? g.notes.map((v, i) => zone(PS.lane(v, p.x), g.window * 2 * PS.SPREAD, 'note' + (g.hit.includes(i) ? ' hit' : ''))).join('') : p.kind === 'heat' ? zone(C.heatMid(g), g.zone, 'ok zone') : zone(p.mid, D.PREP.good, 'ok') + zone(p.mid, C.prepGold(s, p.d), 'top');
+    return `<div class="gauge ${p.kind}">${bar}<em style="left:${pc(p.kind === 'heat' ? g.x : p.kind === 'beat' ? PS.HIT : p.x)}"></em></div>${p.kind === 'heat' ? `<div class="meter"><i style="width:${pc(Math.min(1, g.in / D.PREP.heat.len / D.PREP.heat.gold))}"></i></div>` : ''}<p aria-live="polite">${p.wait ? said(p) : hint(p, name)}</p>${main}`;
   }
+  const tally = p => `<div class="tally">${[0, 1, 2, 3, 4, 5].map(i => `<span style="animation-delay:${i * .12}s">${ic(i < p.points.reduce((a, b) => a + b, 0) ? 'i_star' : 'i_x_star_empty', 2)}</span>`).join('')}</div>`;
   VIEW.prep = () => {
     const p = prep, at = D.DISHES[p.d].at, names = D.PREP.steps[at].map(x => x[0]), n = p.points.length, now = Math.min(p.wait ? n - 1 : n, 2);
     const steps = `<div class="steps">${names.map((t, i) => `<span class="${i < n ? 'p' + p.points[i] : i === now ? 'on' : ''}"><b>${t}</b><small>${i < n ? word(p, i) : p.done ? 'Skipped' : i + 1 + ' of 3'}</small></span>`).join('')}</div>`, pig = pigEl(s.staff.ned ? 'ned' : 'kuki', p.done && p.done !== 'botched' ? 'happy' : 'idle');
-    if (p.done) { const r = resultView(p, at); return [D.DISHES[p.d].name, `<div class="center prep">${steps}<div class="who">${pig}<span class="dish ${r.look}">${ic('dish_' + p.d, 3)}</span></div><div class="big">${r.title}</div><p>${r.text}</p>${btn('station:' + at, 'Cook more', false, 'wide')}${btn('close', 'Done', false, 'plain wide')}</div>`]; }
-    return [D.DISHES[p.d].name, `<div class="center prep">${steps}<div class="who">${pig}${ic('dish_' + p.d, 3)}</div>${prepBoard(p, names[now])}</div>`];
+    if (p.done) { const r = resultView(p, at); return [D.DISHES[p.d].name, `<div class="center prep">${steps}<div class="who">${pig}<span class="dish ${r.look}">${ic('dish_' + p.d, 3)}</span></div>${tally(p)}<div class="big">${r.title}</div><p>${r.text}</p>${btn('station:' + at, 'Cook more', false, 'wide')}${btn('close', 'Done', false, 'plain wide')}</div>`]; }
+    return [D.DISHES[p.d].name, `<div class="center prep">${steps}${stage(p)}${prepBoard(p, names[now])}</div>`];
   };
   function movePrep(ms) {
     const p = prep; if (!p || p.done || !sheet || sheet.name !== 'prep') return; requestAnimationFrame(movePrep);
     const dt = Math.min(.05, (ms - p.last) / 1000 || 0); p.last = ms; // a slow frame slows the marker down, it never jumps
+    const cv = $('#sheet canvas.scene'); if (cv) PS.draw(cv, p, stepOf(p.wait ? { d: p.d, points: p.points.slice(0, -1) } : p)[0], ms);
     if (p.wait) { p.wait -= dt; if (p.wait <= 0) { if (p.points.length < 3 && !p.spoiled) aim(); else { p.done = p.spoiled || C.prepare(s, p.job, p.points.reduce((a, b) => a + b, 0), 0); if (p.done === 'botched') SND.play('ui_no', .35); else SND.note(p.done === 'perfect' ? [523, 659, 784, 1046] : p.done === 'good' ? [523, 659] : [440]); save(); } paint(); } return; }
+    if (p.count > 0) { // nothing moves and nothing counts until the count is over
+      p.count -= dt; const n = Math.ceil(p.count / D.PREP.count.each), el = $('#sheet .count');
+      if (p.count <= 0) { p.count = 0; SND.note([1046], .18); paint(); } else if (n !== p.tick) { p.tick = n; SND.note([523], .12); if (el) { el.textContent = n; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; } }
+      return;
+    }
     if (p.kind === 'order') { const was = p.t < p.g.show; p.t += dt; if (was && p.t >= p.g.show) paint(); return; }
     if (p.kind === 'heat') {
       const g = p.g, over = C.heatStep(g, p.hold, dt), em = $('#sheet .gauge em'), z = $('#sheet .gauge .zone'), m = $('#sheet .prep .meter i');
@@ -177,6 +187,7 @@
     }
     if (p.kind === 'beat') { p.x += dt * p.g.speed; if (p.x >= 1) { p.x = 1; score(C.beatPoints(p.g)); return; } }
     else { p.t += dt * C.prepSpeed(p.d, p.points.length); const u = p.t % 2; p.x = u > 1 ? 2 - u : u; }
+    if (p.kind === 'beat') { const l = document.querySelectorAll('#sheet .gauge .note'); p.g.notes.forEach((v, i) => { if (l[i]) l[i].style.left = pc(PS.lane(v, p.x) - p.g.window * PS.SPREAD); }); return; }
     const m = $('#sheet .gauge em'); if (m) m.style.left = p.x * 100 + '%';
   }
   const cookSound = v => { const at = D.DISHES[prep.d].at; SND.play(at === 'pot' ? 'pot' : at === 'oven' ? 'oven' : 'chop', v); };
@@ -184,17 +195,17 @@
     const p = prep, [name, kind] = stepOf(p), list = D.PREP.flaws[name]; buzz(n === 2 ? 18 : n ? 8 : 0);
     p.flaws.push(n ? null : list[Math.min(C.flaw(kind, p.g, p.x, p.mid), list.length - 1)]); p.points.push(n);
     if (flawsOf(p).length >= D.PREP.botchAt) { p.spoiled = C.prepare(s, p.job, 0, flawsOf(p).length); save(); } // at once: closing the sheet does not save the batch
-    p.wait = .65; p.hold = false; if (n) SND.note(n === 2 ? [784, 1046] : [659]); else SND.play('ui_no', .25); cookSound(.35); paint(); }
-  const playing = () => prep && !prep.wait && !prep.done && sheet && sheet.name === 'prep';
+    p.wait = D.PREP.count.verdict; p.hold = false; PS.verdict(n); if (n) SND.note(n === 2 ? [784, 1046] : [659]); else SND.play('ui_no', .25); cookSound(.35); paint(); }
+  const playing = () => prep && !prep.wait && !(prep.count > 0) && !prep.done && sheet && sheet.name === 'prep';
   function press() { // the big button: stop the marker, hit a note, or turn the flame up
     if (!playing()) return; const p = prep;
     if (p.kind === 'stop') score(C.prepPoints(p.x, p.mid, C.prepGold(s, p.d)));
     else if (p.kind === 'heat') p.hold = true;
-    else if (p.kind === 'beat') { const i = C.beatTap(p.g, p.x); if (i < 0) SND.play('ui_no', .2); else { buzz(8); cookSound(.3); const n = document.querySelectorAll('#sheet .gauge .note')[i]; if (n) n.classList.add('hit'); } }
+    else if (p.kind === 'beat') { const i = C.beatTap(p.g, p.x); PS.tap(i < 0 ? '' : stepOf(p)[0] === 'Knead' ? '#fbefd8' : '#8fc06a'); if (i < 0) SND.play('ui_no', .2); else { buzz(8); cookSound(.3); const n = document.querySelectorAll('#sheet .gauge .note')[i]; if (n) n.classList.add('hit'); } }
   }
   function tapIng(v) {
     if (!playing() || prep.t < prep.g.show) return; const g = prep.g;
-    if (C.orderTap(g, v)) { buzz(8); cookSound(.3); } else SND.play('ui_no', .25);
+    const ok = C.orderTap(g, v); PS.add(prep, v, ok); if (ok) { buzz(8); cookSound(.3); SND.note([523 + g.at * 90], .15); } else SND.play('ui_no', .25);
     if (g.at >= g.seq.length || g.bad > 1) score(C.orderPoints(g)); else paint();
   }
   // a game reacts when the finger lands, not when it leaves; a click without a finger is the keyboard

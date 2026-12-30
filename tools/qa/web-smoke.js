@@ -36,7 +36,7 @@ setTimeout(() => { console.error('timeout'); process.exit(1); }, 170000).unref()
   await p.tap('[data-p=kitchen]'); await tapAt('kitchen', 'board'); await p.waitForSelector('[data-act^=cook]'); await shot('station-start'); assert.equal(await ev(() => GAME.s.settings.hand), true, 'the tap that opens the sheet presses nothing in it'); await p.tap('[data-act^=cook]:not([disabled])');
   // three steps, three games, each played well from what is on the screen: keep the flame, hit the notes, repeat the order
   for (let n = 0; n < 3; n++) {
-    await p.waitForSelector(['.gauge .zone', '.gauge .note', '.seq'][n]); await shot('prep-' + n);
+    await p.waitForSelector(['.gauge .zone', '.gauge .note', '.seq'][n]); await p.waitForSelector('.count'); await shot('count-' + n); await p.waitForSelector('.count', { state: 'detached' }); await shot('prep-' + n);
     if (n === 2) {
       const seq = await p.$$eval('.seq span', l => l.map(e => e.innerHTML)); await p.waitForSelector('.ing:not([disabled])');
       for (const v of seq) { await ev(h => [...document.querySelectorAll('.ing')].find(e => e.innerHTML === h).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })), v); await wait(80); }

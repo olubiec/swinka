@@ -18,6 +18,7 @@ The whole game, for phone, browser and the Windows app. No build step: open `ind
 | `walkers.js` | Pigs that walk across the screen, petting, carrying and throwing (numbers: `D.TOSS` in `furniture.js`) |
 | `coloring.js` | The crystal book: gallery and editor |
 | `crystals-data.js` | 32 crystal pictures. Generated, do not edit |
+| `prep-scene.js` | The animated scenes of cooking by hand |
 | `minis.js` | Veggie catch and Dish memory |
 | `desktop.js` | Talks to the Windows app, see `docs/BRIDGE.md` |
 | `sound.js`, `sw.js` | Sound and offline cache |
